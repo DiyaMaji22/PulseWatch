@@ -1,0 +1,44 @@
+{
+  "name": "pulsewatch",
+  "version": "2.3.0",
+  "private": true,
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev --workspace pulsewatch-server",
+    "dev:client": "npm run dev --workspace pulsewatch-client",
+    "start:server": "npm run start --workspace pulsewatch-server",
+    "build": "npm run build --workspaces",
+    "test": "npm run test --workspace pulsewatch-server",
+    "dev:worker": "npm run dev:worker --workspace pulsewatch-server",
+    "start:worker": "npm run start:worker --workspace pulsewatch-server",
+    "test:server": "npm run test --workspace pulsewatch-server",
+    "db:backup": "bash ./ops/backup-mongodb.sh",
+    "db:restore": "bash ./ops/restore-mongodb.sh",
+    "migrate:workspace": "npm run migrate:workspace --workspace pulsewatch-server",
+    "migrate:regions": "npm run migrate:regions --workspace pulsewatch-server",
+    "load:test": "node ./scripts/load-test.mjs",
+    "security:audit": "npm audit --audit-level=high",
+    "migrate:incidents": "npm run migrate:incidents --workspace pulsewatch-server",
+    "migrate:retention": "npm run migrate:retention --workspace pulsewatch-server",
+    "test:e2e": "npm run test:e2e --workspace pulsewatch-client",
+    "db:backup:schedule": "bash ./ops/backup-scheduler.sh",
+    "db:verify": "node ./server/scripts/verify-backup.mjs",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.20.0",
+    "eslint": "^9.20.0",
+    "eslint-config-prettier": "^10.0.1",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "eslint-plugin-react-refresh": "^0.4.19",
+    "globals": "^15.15.0",
+    "prettier": "^3.5.1",
+    "typescript-eslint": "^8.24.0"
+  }
+}
