@@ -1,0 +1,92 @@
+import type {
+  ApiMessageResponse,
+  CreateStatusPagePayload,
+  Incident,
+  Monitor,
+  MonitorPayload,
+  MonitorStats,
+  MonitorStatsSummary,
+  PingResult,
+  PublicStatusPageData,
+  StatusPage,
+  TimeRange
+} from '../types';
+import api from './axios';
+import { request } from './request';
+
+export const getMonitors = (signal?: AbortSignal) =>
+  request<Monitor[]>({ method: 'get', url: '/monitors', signal });
+
+export const getMonitor = (id: string, signal?: AbortSignal) =>
+  request<Monitor>({ method: 'get', url: `/monitors/${id}`, signal });
+
+export const getWorkspaceMonitorStats = (range: TimeRange = '24h', signal?: AbortSignal) =>
+  request<Record<string, MonitorStatsSummary>>({
+    method: 'get',
+    url: '/monitors/stats',
+    params: { range },
+    signal
+  });
+
+export const createMonitor = (payload: MonitorPayload) =>
+  request<Monitor>({ method: 'post', url: '/monitors', data: payload });
+
+export const updateMonitor = (id: string, payload: MonitorPayload) =>
+  request<Monitor>({ method: 'patch', url: `/monitors/${id}`, data: payload });
+
+export const deleteMonitor = async (id: string): Promise<ApiMessageResponse> =>
+  (await api.request<ApiMessageResponse>({ method: 'delete', url: `/monitors/${id}` })).data;
+
+export const pingMonitor = (id: string, region: string | null = null) =>
+  request<PingResult>({
+    method: 'post',
+    url: `/monitors/${id}/ping`,
+    params: region ? { region } : {}
+  });
+
+export const getMonitorStats = (
+  id: string,
+  range: TimeRange = '24h',
+  region: string | null = null,
+  signal?: AbortSignal
+) =>
+  request<MonitorStats>({
+    method: 'get',
+    url: `/monitors/${id}/stats`,
+    params: { range, ...(region ? { region } : {}) },
+    signal
+  });
+
+export const getMonitorIncidents = (id: string, signal?: AbortSignal) =>
+  request<Incident[]>({ method: 'get', url: `/monitors/${id}/incidents`, signal });
+
+export const acknowledgeMonitorIncident = (monitorId: string, incidentId: string) =>
+  request<Incident>({
+    method: 'post',
+    url: `/monitors/${monitorId}/incidents/${incidentId}/acknowledge`
+  });
+
+export const getStatusPages = (signal?: AbortSignal) =>
+  request<StatusPage[]>({ method: 'get', url: '/status-pages', signal });
+
+export const createStatusPage = (payload: CreateStatusPagePayload) =>
+  request<StatusPage>({ method: 'post', url: '/status-pages', data: payload });
+
+export const updateStatusPage = (id: string, payload: Partial<CreateStatusPagePayload>) =>
+  request<StatusPage>({ method: 'patch', url: `/status-pages/${id}`, data: payload });
+
+export const deleteStatusPage = async (id: string): Promise<ApiMessageResponse> =>
+  (await api.request<ApiMessageResponse>({ method: 'delete', url: `/status-pages/${id}` })).data;
+
+export const getPublicStatusPage = (slug: string, signal?: AbortSignal) =>
+  request<PublicStatusPageData>({
+    method: 'get',
+    url: `/public/status/${encodeURIComponent(slug)}`,
+    signal
+  });
+
+export const setMaintenance = (id: string, minutes: number) =>
+  request<Monitor>({ method: 'put', url: `/monitors/${id}/maintenance`, data: { minutes } });
+
+export const getWorkspaceIncidents = (signal?: AbortSignal) =>
+  request<Incident[]>({ method: 'get', url: '/monitors/incidents', signal });
