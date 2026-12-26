@@ -4,12 +4,15 @@ import { connectDB, disconnectDB } from '../src/config/db.js';
 import User from '../src/models/User.js';
 import Monitor from '../src/models/Monitor.js';
 import CheckLog from '../src/models/CheckLog.js';
+import Heartbeat from '../src/models/Heartbeat.js';
 import Incident from '../src/models/Incident.js';
 import StatusPage from '../src/models/StatusPage.js';
 import Workspace from '../src/models/Workspace.js';
 import WorkspaceMember from '../src/models/WorkspaceMember.js';
 import WorkspaceInvitation from '../src/models/WorkspaceInvitation.js';
 import WorkspaceWebhook from '../src/models/WorkspaceWebhook.js';
+import WorkspaceApiKey from '../src/models/WorkspaceApiKey.js';
+import WebhookDelivery from '../src/models/WebhookDelivery.js';
 
 let mongo;
 export async function connectTestDB() {
@@ -22,12 +25,15 @@ export async function connectTestDB() {
     User.init(),
     Monitor.init(),
     CheckLog.init(),
+    Heartbeat.init(),
     Incident.init(),
     StatusPage.init(),
     Workspace.init(),
     WorkspaceMember.init(),
     WorkspaceInvitation.init(),
-    WorkspaceWebhook.init()
+    WorkspaceWebhook.init(),
+    WorkspaceApiKey.init(),
+    WebhookDelivery.init()
   ]);
 }
 export async function clearTestDB() {

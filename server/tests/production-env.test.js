@@ -53,4 +53,10 @@ describe('production environment safety checks', () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toMatch(/rediss/);
   });
+
+  it('rejects ALLOW_LOCALHOST_TARGETS in production', () => {
+    const result = loadConfig({ ALLOW_LOCALHOST_TARGETS: 'true' });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toMatch(/ALLOW_LOCALHOST_TARGETS/);
+  });
 });

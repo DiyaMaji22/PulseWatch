@@ -28,7 +28,8 @@ const inspectTlsCertificate = jest.fn(async () => ({
 }));
 jest.unstable_mockModule('../src/services/ssrf.service.js', () => ({
   resolvePublicTarget,
-  createPinnedLookup
+  createPinnedLookup,
+  assertUrlSyntaxAllowed: jest.fn(() => true)
 }));
 jest.unstable_mockModule('../src/services/ssl.service.js', () => ({ inspectTlsCertificate }));
 const { pingMonitor } = await import('../src/services/pinger.service.js');

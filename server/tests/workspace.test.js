@@ -120,4 +120,132 @@ describe('Workspace collaboration and SLO', () => {
       });
     expect(response.status).toBe(400);
   });
+
+  async function inviteAndAccept(inviterToken, workspaceId, email, role, name) {
+    const invite = await request(app)
+      .post('/api/workspace/invitations')
+      .set(auth(inviterToken, workspaceId))
+      .send({ email, role });
+    expect(invite.status).toBe(201);
+    const user = await register(name, email);
+    const accepted = await request(app)
+      .post('/api/workspace/invitations/accept')
+      .set(auth(user.token))
+      .send({ token: invite.body.data.invitationToken });
+    expect(accepted.status).toBe(200);
+    const details = await request(app).get('/api/workspace').set(auth(inviterToken, workspaceId));
+    const membership = details.body.data.members.find((item) => item.email === email);
+    return { user, membershipId: String(membership.id) };
+  }
+
+  it('prevents admins from managing admin roles while allowing member and viewer management', async () => {
+    const owner = await register('Role Owner', 'role-owner@example.com');
+    const workspaceId = String(owner.workspace.id);
+    const admin1 = await inviteAndAccept(
+      owner.token,
+      workspaceId,
+      'admin1@example.com',
+      'admin',
+      'Admin One'
+    );
+    const admin2 = await inviteAndAccept(
+      owner.token,
+      workspaceId,
+      'admin2@example.com',
+      'admin',
+      'Admin Two'
+    );
+    const member = await inviteAndAccept(
+      owner.token,
+      workspaceId,
+      'member1@example.com',
+      'member',
+      'Member One'
+    );
+
+    const inviteAdmin = await request(app)
+      .post('/api/workspace/invitations')
+      .set(auth(admin1.user.token, workspaceId))
+      .send({ email: 'new-admin@example.com', role: 'admin' });
+    expect(inviteAdmin.status).toBe(403);
+
+    const promoteMember = await request(app)
+      .patch(`/api/workspace/members/${member.membershipId}`)
+      .set(auth(admin1.user.token, workspaceId))
+      .send({ role: 'admin' });
+    expect(promoteMember.status).toBe(403);
+
+    const demoteAdmin = await request(app)
+      .patch(`/api/workspace/members/${admin2.membershipId}`)
+      .set(auth(admin1.user.token, workspaceId))
+      .send({ role: 'member' });
+    expect(demoteAdmin.status).toBe(403);
+
+    const removeAdmin = await request(app)
+      .delete(`/api/workspace/members/${admin2.membershipId}`)
+      .set(auth(admin1.user.token, workspaceId));
+    expect(removeAdmin.status).toBe(403);
+
+    const inviteViewer = await request(app)
+      .post('/api/workspace/invitations')
+      .set(auth(admin1.user.token, workspaceId))
+      .send({ email: 'invited-viewer@example.com', role: 'viewer' });
+    expect(inviteViewer.status).toBe(201);
+
+    const demoteMember = await request(app)
+      .patch(`/api/workspace/members/${member.membershipId}`)
+      .set(auth(admin1.user.token, workspaceId))
+      .send({ role: 'viewer' });
+    expect(demoteMember.status).toBe(200);
+    expect(demoteMember.body.data.role).toBe('viewer');
+
+    const promoteToMember = await request(app)
+      .patch(`/api/workspace/members/${member.membershipId}`)
+      .set(auth(admin1.user.token, workspaceId))
+      .send({ role: 'member' });
+    expect(promoteToMember.status).toBe(200);
+    expect(promoteToMember.body.data.role).toBe('member');
+
+    const removeMember = await request(app)
+      .delete(`/api/workspace/members/${member.membershipId}`)
+      .set(auth(admin1.user.token, workspaceId));
+    expect(removeMember.status).toBe(200);
+  });
+
+  it('allows workspace owners to promote, demote, and remove admins', async () => {
+    const owner = await register('Owner Manage', 'owner-manage@example.com');
+    const workspaceId = String(owner.workspace.id);
+    const target = await inviteAndAccept(
+      owner.token,
+      workspaceId,
+      'target@example.com',
+      'member',
+      'Target User'
+    );
+
+    const promote = await request(app)
+      .patch(`/api/workspace/members/${target.membershipId}`)
+      .set(auth(owner.token, workspaceId))
+      .send({ role: 'admin' });
+    expect(promote.status).toBe(200);
+    expect(promote.body.data.role).toBe('admin');
+
+    const demote = await request(app)
+      .patch(`/api/workspace/members/${target.membershipId}`)
+      .set(auth(owner.token, workspaceId))
+      .send({ role: 'member' });
+    expect(demote.status).toBe(200);
+    expect(demote.body.data.role).toBe('member');
+
+    const promoteAgain = await request(app)
+      .patch(`/api/workspace/members/${target.membershipId}`)
+      .set(auth(owner.token, workspaceId))
+      .send({ role: 'admin' });
+    expect(promoteAgain.status).toBe(200);
+
+    const remove = await request(app)
+      .delete(`/api/workspace/members/${target.membershipId}`)
+      .set(auth(owner.token, workspaceId));
+    expect(remove.status).toBe(200);
+  });
 });
