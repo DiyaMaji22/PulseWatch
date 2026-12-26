@@ -1,14 +1,61 @@
 # PulseWatch 2.3.0
 
-PulseWatch is a MERN uptime and API health monitor with a distributed BullMQ worker, SSRF-safe outbound checks, 30-day analytics, alert integrations, public status pages, response assertions, and HTTPS certificate monitoring.
+PulseWatch is a full-stack, multi-tenant **uptime, heartbeat, incident, and status-page monitoring platform** built as a strict TypeScript monorepo (`server/` + `client/`). It supports HTTP (`GET`/`HEAD`/`POST` with encrypted bodies), SSRF-pinned TCP port checks, DNS record assertions, TLS certificate expiry inspection, real-time Server-Sent Events (SSE), opt-in localhost dev monitoring, signed HTTPS webhooks, scoped API keys, public status pages, and dual **Dark (Cobalt–Ember)** / **Light (Editorial)** themes.
+
+## Screenshots
+
+| Home (Dark Theme) | Home (Light Theme) |
+| --- | --- |
+| ![PulseWatch Home Dark](./docs/screenshots/home-dark.png) | ![PulseWatch Home Light](./docs/screenshots/home-light.png) |
+
+| Dashboard (Dark Mode) | Monitor Detail (Uptime Strip & Latency Chart) |
+| --- | --- |
+| ![PulseWatch Dashboard Dark](./docs/screenshots/dashboard-dark.png) | ![PulseWatch Monitor Detail Dark](./docs/screenshots/monitor-detail-dark.png) |
+
+| Heartbeats (Live Countdown & Sparklines) | Public Status Page |
+| --- | --- |
+| ![PulseWatch Heartbeats Dark](./docs/screenshots/heartbeats-dark.png) | ![PulseWatch Public Status Dark](./docs/screenshots/public-status-dark.png) |
+
+| Sign In | Workspace Settings (API Keys & SLA Print) |
+| --- | --- |
+| ![PulseWatch Login Dark](./docs/screenshots/login-dark.png) | ![PulseWatch Workspace Settings](./docs/screenshots/workspace-settings.png) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["React + Vite Client\n(Dark/Light Theme, SSE)"] --> Auth["Auth & RBAC\n(HS256 JWT / pw_live_ Keys)"]
+    Public["Public Visitors (/status/:slug)"] --> Routes["Express REST Routes"]
+    Cron["Cron Jobs (/api/public/heartbeat/:token)"] --> Routes
+    Auth --> Routes
+    Routes --> DB[("MongoDB")]
+    Routes --> SSE["Workspace SSE Bus (/api/events)"]
+    Sched["node-cron Schedulers"] --> Redis["Redis (BullMQ + Rate Limits)"] --> Worker["Monitor Worker"]
+    Worker --> SSRF["SSRF Guard\n(DNS Pinning + Opt-In Loopback)"] --> Targets["HTTP / POST / TCP / DNS"]
+    Worker --> DB
+    Worker --> SSE
+    Sched --> Webhooks["Signed HTTPS Webhooks"]
+    Worker --> Alerts["Email / Discord / Telegram"]
+```
 
 ## Stack
 
-- **API:** Node.js 22+, Express, Mongoose, Zod, JWT, Helmet, rate limits
-- **Queue/worker:** Redis + BullMQ (separate API scheduler and worker process)
-- **Frontend:** React 18, Vite, Tailwind CSS, React Router, Recharts, Lucide
-- **Tests:** Jest ESM, Supertest, MongoDB Memory Server, mocked network integrations
-- **Notifications:** SMTP email via Nodemailer, Discord webhooks, Telegram Bot API
+- **API:** Node.js 22+, Express 4, TypeScript (`strict: true`), Mongoose 8, Zod, JWT (HS256), Helmet, `ipaddr.js`, `@sentry/node`, rate limits
+- **Queue/worker:** Redis + BullMQ (separate API scheduler and worker process, `node-cron`)
+- **Frontend:** React 18, TypeScript (`strict: true`), Vite 8, Tailwind CSS 3, shadcn/ui New York (`@radix-ui/*`), React Router 6, Recharts 2, Lucide React
+- **Real-time & Themes:** `fetch` + `ReadableStream` SSE (`Authorization: Bearer`, no JWT in query strings), persistent Obsidian Cobalt–Ember dark theme (default) + warm newsprint light toggle
+- **Tests & Quality:** Jest ESM (`@swc/jest`), Supertest, MongoDB Memory Server, Playwright Chromium E2E, ESLint 9, Prettier 3
+- **Notifications:** SMTP email via Nodemailer, Discord webhooks, Telegram Bot API, HMAC-SHA256 workspace webhooks with delivery logs
+
+## What's included (2.3.0 highlights)
+
+- **Multi-protocol checks:** HTTP `GET`/`HEAD`/`POST` (AES-256-GCM encrypted body), SSRF-pinned TCP port checks, and DNS record assertions (`A`, `AAAA`, `CNAME`, `TXT`, `MX`).
+- **Opt-in localhost monitoring:** Set `ALLOW_LOCALHOST_TARGETS=true` locally to check personal apps on `localhost`, `127.0.0.1`, or `[::1]` (forbidden when `NODE_ENV=production`; LAN, cloud metadata, DNS rebinding, DNS record checks, and webhooks stay strictly blocked).
+- **Dashboard power features:** Pagination (`25`/`50`/`100`), column sorting, tag group filtering, multi-select bulk actions (`POST /api/monitors/bulk`), CSV export, and real-time SSE refreshes.
+- **Analytics & incident lifecycle:** 30-day horizontal uptime strip (`GET /api/monitors/:id/uptime-history`), latency chart with toggleable P50/P95 lines, failure dots, and `<Brush>` zoom, configurable `failureThreshold` (`1–10`), recurring weekly maintenance windows, incident notes (capped at 100), manual Resolve/Reopen, and incidents CSV export.
+- **Heartbeats:** Dead-man's-switch monitoring with SHA-256 token hashing, one-time token rotation, live `dueAt` countdowns, and 20-ping sparklines.
+- **Scoped API keys & webhooks:** `pw_live_` workspace API keys with SHA-256 storage, deny-by-default scope enforcement (`monitors:read`, `monitors:write`, `incidents:write`, `heartbeats:write`), creator-membership verification, webhook test button, 30-day TTL delivery logs, and `@media print` SLA reports.
+- **Landing page & shortcuts:** Dedicated `/home` landing page (`/` for signed-out visitors), persistent light/dark theme toggle, `⌘K` command palette, and keyboard shortcuts (`?`, `/`, `n`, `g d/h/i/s/w`).
 
 ## Project layout
 
@@ -303,18 +350,34 @@ GitHub Actions runs `npm audit --audit-level=high` after dependency installation
 - `POST /api/auth/register`
 - `POST /api/auth/login`
 
-### Authenticated monitors (`Authorization: Bearer <JWT>`)
+### Authenticated monitors (`Authorization: Bearer <JWT>` or `pw_live_` API key with scope)
 
-- `GET /api/monitors`
+- `GET /api/monitors` (supports `?tags=a,b&sort=name|status|lastCheckedAt|createdAt&order=asc|desc`)
+- `GET /api/monitors/stats?range=24h|7d|30d`
+- `GET /api/monitors/incidents`
 - `POST /api/monitors`
+- `POST /api/monitors/bulk` (`pause`, `resume`, `maintenance`, role-gated `delete`)
+- `GET /api/monitors/:id`
 - `PATCH /api/monitors/:id`
+- `PUT /api/monitors/:id/maintenance`
 - `DELETE /api/monitors/:id`
 - `POST /api/monitors/:id/ping`
 - `GET /api/monitors/:id/stats?range=24h|7d|30d`
+- `GET /api/monitors/:id/uptime-history?days=7..90&region=...`
 - `GET /api/monitors/:id/incidents`
 - `POST /api/monitors/:id/incidents/:incidentId/acknowledge`
+- `POST /api/monitors/:id/incidents/:incidentId/notes`
+- `POST /api/monitors/:id/incidents/:incidentId/resolve`
+- `POST /api/monitors/:id/incidents/:incidentId/reopen`
 
-### Workspace API (authenticated; role restricted where indicated)
+### Real-time events & heartbeats
+
+- `GET /api/events` (SSE stream, Bearer JWT or `monitors:read` API key; never accepts tokens in query strings)
+- `GET /api/heartbeats` (authenticated, `monitors:read` for API keys)
+- `POST /api/heartbeats`, `POST /api/heartbeats/:id/rotate`, `DELETE /api/heartbeats/:id`
+- `GET|POST /api/public/heartbeat/:token` (unauthenticated check-in, SHA-256 lookup)
+
+### Workspace API (authenticated; API keys denied except `GET /slo` with `monitors:read`)
 
 - `GET /api/workspace` and `GET /api/workspace/memberships`
 - `PATCH /api/workspace` (owner/admin)
@@ -322,6 +385,8 @@ GitHub Actions runs `npm audit --audit-level=high` after dependency installation
 - `PATCH/DELETE /api/workspace/members/:memberId` (owner/admin)
 - `GET /api/workspace/slo?range=7d|30d`
 - `POST /api/workspace/webhooks` and `DELETE /api/workspace/webhooks/:webhookId` (owner/admin)
+- `GET /api/workspace/webhooks/:webhookId/deliveries` and `POST /api/workspace/webhooks/:webhookId/test` (owner/admin)
+- `GET /api/workspace/api-keys`, `POST /api/workspace/api-keys`, `DELETE /api/workspace/api-keys/:keyId` (owner/admin)
 
 ### Operations API (requires `x-ops-key`)
 
