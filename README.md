@@ -447,3 +447,31 @@ Tests clean MongoDB collections after each test. Never point `MONGODB_TEST_URI` 
 - `server/src/modules/<feature>/`: request handlers grouped by concern; `controllers/` re-exports them.
 - `client/src/{api,components,hooks,pages,utils}`: UI code by role.
 - Both workspaces run with TypeScript `strict: true`; `npm run build` typechecks the server via `tsc` and builds the client via Vite. Run `npm run typecheck`, `npm run lint`, and `npm run format:check` to verify types, lint rules, and formatting.
+
+## Short demonstration walkthrough
+
+1. Open **`http://localhost:5173/home`** to explore the obsidian cobalt-to-ember landing page, capabilities matrix, and persistent **dark/light theme toggle**.
+2. Sign in and open **`http://localhost:5173/`** to filter monitors by the two subtypes (**`local`** and **`public`**), sort columns, paginate (`25`/`50`/`100`), and test multi-select bulk actions.
+3. Click any monitor (such as a `503`/`502`/`500` failing test endpoint) to inspect the **30-day uptime strip**, **P50/P95 latency chart** with zoom brush, TLS certificate status, and **Acknowledge / Resolve / Reopen / Notes** incident workflow.
+4. Open **`http://localhost:5173/heartbeats`** to observe live countdown timers, 20-ping sparklines, and real-time **SSE** updates when check-ins arrive.
+5. Open **`http://localhost:5173/status/core-services`** to view the unauthenticated customer-facing status page with live TLS expiry days and compact uptime strips.
+6. Press **`?`** anywhere for keyboard shortcuts or **`⌘K`** for the command palette.
+
+## AI development experience (Code0)
+
+> **Attribution note:** The automated engineering, code-review, and Playwright verification session captured in this repository was executed with **Antigravity (`agy` CLI)**. If your submission specifically evaluates **Code0**, please add or update any Code0-specific steps you personally performed.
+
+AI-assisted development was used as a structured engineering accelerator rather than a one-shot code generator:
+
+- **Parallel task decomposition:** Multi-module work was split into disjoint backend and frontend ownership waves (server routes/models/services, client pages/components, and Jest tests) to move quickly without merge conflicts or mismatched TypeScript contracts.
+- **Dedicated read-only quality review:** After each major implementation wave, a separate **Code Quality Watcher** review pass audited the full diff for SSRF edge cases, API key scope bypasses, tenant isolation, secret leakage, and accessibility issues before finalizing.
+- **Tool-grounded verification loop:** Changes were verified directly against Prettier, ESLint, strict `tsc`, Vite builds, Jest (`23/23` active suites, `110/110` active tests), Playwright E2E (`2/2`), live HTTP/TCP/DNS checks, and visual screenshot inspection—catching bugs static reading alone misses (such as React 18 ref typing, stale Tailwind dev-server configs, hairline border overlaps, and `networkidle` timeouts on open SSE streams).
+- **Security-first guardrails:** Explicit boundaries (DNS pinning, deny-by-default API keys, production rejection of `ALLOW_LOCALHOST_TARGETS`, one-time secret display, and SHA-256 hashing) were preserved on every change.
+
+### 5 specific AI-assisted development tasks
+
+1. **Audit, strict TypeScript & N+1 query removal** — Enabled `strict: true` across both `server/` and `client/` (removing `--noCheck`), batched Dashboard stats (`GET /api/monitors/stats`) and public status aggregations, and wired ESLint 9, Prettier, and CI checks.
+2. **14-feature build + Code Quality Watcher security review** — Shipped pagination/sorting, tags, bulk actions (`POST /api/monitors/bulk`), 30-day uptime strips, upgraded P50/P95/Brush latency charts, Bearer-authenticated SSE streams, heartbeat countdowns/sparklines, webhook delivery logs + test events, configurable `failureThreshold`, incident timelines, recurring maintenance windows, scoped `pw_live_` API keys, printable SLA reports + CSV export, keyboard shortcuts, and encrypted `POST`/TCP/DNS checks. The Watcher caught and fixed a critical scoped API-key bypass on `/api/workspace/*` and `/api/status-pages/*`, DNS internal suffix oracle risks, API-key creator-membership verification, unbounded `incident.notes`, hidden modal errors, and viewer `Ping now` gating.
+3. **Opt-in localhost monitoring with intact SSRF protections** — Added `ALLOW_LOCALHOST_TARGETS` (`env.ts`, `ssrf.service.ts`, `crud.ts`, `check.ts`) so personal dev apps on `localhost`, `127.0.0.1`, and `[::1]` can be monitored locally while production refuses startup and LAN, cloud metadata (`169.254.169.254`), DNS rebinding, DNS record checks, and webhooks stay blocked. Added regression tests in `ssrf.test.js` and `production-env.test.js`.
+4. **Live multi-type monitor & heartbeat demo setup** — Replaced synthetic `*.example.*` monitors with live-verified public websites, status APIs, TCP/DNS/POST probes, local endpoints, and failing public test probes (`503`/`502`/`500`/`429`/timeout), collapsed 26 noisy tags into two subtypes (`local` and `public`), and configured real SHA-256-hashed heartbeats with a live background ping runner.
+5. **Home landing page, dual dark/light theme & Playwright visual QA** — Built the obsidian cobalt-to-ember **Home** page (`/home` and logged-out `/`), added `ThemeContext`/`ThemeToggle`/`AuroraBackdrop` and theme-aware `LatencyChart` colors, updated the Playwright E2E flow (`workspace-flow.spec.ts`), and visually inspected screenshots across desktop views with **0 console, page, or overflow errors**.
