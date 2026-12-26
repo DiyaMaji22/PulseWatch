@@ -15,3 +15,7 @@ docker-compose.override.yml
 # Database backup archives
 /backups/
 dist
+
+# Playwright artifacts
+test-results/
+playwright-report/
