@@ -4,8 +4,10 @@ function uniqueEmail() {
   return `pulsewatch-e2e-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`;
 }
 
-test('anonymous visitors are redirected to sign in', async ({ page }) => {
+test('anonymous visitors see the home page and can navigate to sign in', async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: /Pulse\s*Watch/i })).toBeVisible();
+  await page.getByRole('link', { name: 'Sign in' }).first().click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'Sign in to PulseWatch' })).toBeVisible();
 });
