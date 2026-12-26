@@ -2,47 +2,246 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: dark;
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
+@layer base {
+  :root {
+    --background: 40 20% 98%;
+    --foreground: 0 0% 7%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 7%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 7%;
+    --primary: 0 0% 7%;
+    --primary-foreground: 40 20% 98%;
+    --secondary: 38 18% 94%;
+    --secondary-foreground: 0 0% 12%;
+    --muted: 38 16% 93%;
+    --muted-foreground: 30 5% 38%;
+    --accent: 38 16% 91%;
+    --accent-foreground: 0 0% 7%;
+    --destructive: 356 68% 40%;
+    --destructive-foreground: 0 0% 99%;
+    --success: 152 49% 27%;
+    --success-foreground: 0 0% 99%;
+    --warning: 32 78% 34%;
+    --warning-foreground: 0 0% 99%;
+    --border: 36 12% 84%;
+    --input: 36 12% 78%;
+    --ring: 0 0% 12%;
+    --radius: 0.25rem;
+    color-scheme: light;
+  }
+
+  .dark {
+    --background: 0 0% 0%;
+    --foreground: 40 8% 95%;
+    --card: 240 6% 4%;
+    --card-foreground: 40 8% 95%;
+    --popover: 240 6% 5%;
+    --popover-foreground: 40 8% 95%;
+    --primary: 40 8% 95%;
+    --primary-foreground: 0 0% 3%;
+    --secondary: 240 5% 9%;
+    --secondary-foreground: 40 8% 92%;
+    --muted: 240 5% 11%;
+    --muted-foreground: 240 4% 62%;
+    --accent: 229 65% 14%;
+    --accent-foreground: 40 8% 96%;
+    --destructive: 4 78% 58%;
+    --destructive-foreground: 0 0% 99%;
+    --success: 152 60% 45%;
+    --success-foreground: 0 0% 4%;
+    --warning: 27 96% 54%;
+    --warning-foreground: 0 0% 4%;
+    --border: 240 5% 15%;
+    --input: 240 5% 20%;
+    --ring: 229 90% 62%;
+    color-scheme: dark;
+  }
+
+  * {
+    @apply border-border;
+    box-sizing: border-box;
+  }
+
+  html {
+    font-family: 'Libre Franklin', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply m-0 min-h-screen min-w-[320px] bg-background text-foreground;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+    letter-spacing: -0.015em;
+  }
+
+  .dark h1,
+  .dark h2,
+  .dark h3 {
+    font-family: 'Space Grotesk', 'Libre Franklin', system-ui, sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  ::selection {
+    background: hsl(0 0% 7% / 0.14);
+  }
+
+  .dark ::selection {
+    background: hsl(229 95% 58% / 0.35);
+    color: #ffffff;
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
 }
-* {
-  box-sizing: border-box;
+
+@layer components {
+  .editorial-kicker {
+    @apply font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground;
+  }
+
+  .editorial-rule-double {
+    border-top: 2px solid hsl(var(--foreground));
+    border-bottom: 1px solid hsl(var(--foreground));
+    height: 5px;
+  }
+
+  .dark .editorial-rule-double {
+    border-top: 1px solid hsl(var(--foreground) / 0.24);
+    border-bottom: 1px solid hsl(var(--foreground) / 0.08);
+    height: 4px;
+  }
+
+  .ember-grain {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+    background-size: 240px 240px;
+  }
+
+  .aurora-ember {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .ease-editorial {
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .panel {
+    @apply rounded-[var(--radius)] border border-border bg-card text-card-foreground;
+  }
+
+  .input {
+    @apply flex h-9 w-full rounded-[var(--radius)] border border-input bg-card px-3 py-1 text-sm text-foreground transition-colors placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius)] bg-primary px-4 text-xs font-semibold uppercase tracking-[0.06em] text-primary-foreground transition-colors hover:bg-primary/85 disabled:pointer-events-none disabled:opacity-45;
+  }
+
+  .btn-secondary {
+    @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius)] border border-input bg-card px-3.5 text-xs font-semibold uppercase tracking-[0.06em] text-foreground transition-colors hover:border-foreground hover:bg-secondary disabled:pointer-events-none disabled:opacity-45;
+  }
+
+  .btn-ghost {
+    @apply inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius)] px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-45;
+  }
 }
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  background: #090d16;
-  color: #e5edf8;
+
+/* Monitor rows stack into clean editorial slips on narrow screens. */
+@media (max-width: 767px) {
+  .monitor-table thead {
+    display: none;
+  }
+  .monitor-table,
+  .monitor-table tbody {
+    display: block;
+  }
+  .monitor-table tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 0.75rem 0;
+  }
+  .monitor-table td {
+    padding: 0.3rem 1rem;
+  }
+  .monitor-table td:first-child,
+  .monitor-table td:last-child {
+    grid-column: 1 / -1;
+  }
 }
-button,
-input,
-select {
-  font: inherit;
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
-::selection {
-  background: rgba(56, 189, 248, 0.28);
-}
-.panel {
-  @apply rounded-2xl border border-slate-800/90 bg-ink-900 shadow-panel;
-}
-.input {
-  @apply w-full rounded-xl border border-slate-700 bg-ink-950 px-3.5 py-3 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15;
-}
-.btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-50;
-}
-.btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800/70 px-3.5 py-2.5 text-sm font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-700/70 disabled:cursor-not-allowed disabled:opacity-50;
-}
-.btn-ghost {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-400 transition hover:bg-slate-800 hover:text-slate-100 disabled:opacity-50;
+
+/* Editorial SLA print stylesheet. */
+@media print {
+  @page {
+    margin: 1.5cm;
+  }
+
+  html,
+  body,
+  .dark html,
+  .dark body {
+    background: #fff !important;
+    color: #000 !important;
+    min-height: 0 !important;
+  }
+
+  aside,
+  .no-print,
+  button,
+  .fixed[aria-hidden='true'] {
+    display: none !important;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .panel,
+  .print-card,
+  div[class*='bg-card'],
+  section[class*='bg-card'],
+  article {
+    background: #fff !important;
+    border-color: #ccc !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .editorial-rule-double {
+    border-top-color: #000 !important;
+    border-bottom-color: #000 !important;
+  }
+
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
 }

@@ -4,13 +4,28 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { loginRequest, registerRequest } from '../api/auth.api';
 import api from '../api/axios';
+import { getWorkspaces } from '../api/workspace.api';
 import type { AuthSession, LoginPayload, RegisterPayload, User } from '../types';
+
+const STALE_WORKSPACE_MESSAGE = 'You are not a member of the requested workspace';
+
+function readRequestWorkspaceId(headers: unknown): string | undefined {
+  if (!headers || typeof headers !== 'object') return undefined;
+  if ('get' in headers && typeof (headers as { get?: unknown }).get === 'function') {
+    const value = (headers as { get: (name: string) => unknown }).get('x-workspace-id');
+    return typeof value === 'string' ? value : undefined;
+  }
+  const record = headers as Record<string, unknown>;
+  const value = record['x-workspace-id'] ?? record['X-Workspace-Id'];
+  return typeof value === 'string' ? value : undefined;
+}
 
 interface AuthContextValue {
   user: User | null;
@@ -40,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [workspaceId, setWorkspaceId] = useState<string | null>(() =>
     localStorage.getItem('pulsewatch_workspace_id')
   );
+  const recoveringWorkspaceRef = useRef(false);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -47,14 +63,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const responseId = api.interceptors.response.use(
       (response) => response,
       (error: unknown) => {
-        const status =
+        const response =
           typeof error === 'object' && error !== null && 'response' in error
-            ? (error as { response?: { status?: number } }).response?.status
+            ? (error as { response?: { status?: number; data?: { message?: string } } }).response
             : undefined;
-        const requestUrl =
+        const status = response?.status;
+        const responseMessage = response?.data?.message;
+        const config =
           typeof error === 'object' && error !== null && 'config' in error
-            ? (error as { config?: { url?: string } }).config?.url || ''
-            : '';
+            ? (error as { config?: { url?: string; headers?: unknown } }).config
+            : undefined;
+        const requestUrl = config?.url || '';
         const isAuthEndpoint = requestUrl.startsWith('/auth/');
         const isPublicRoute =
           ['/login', '/register'].includes(location.pathname) ||
@@ -70,6 +89,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             replace: true,
             state: { message: 'Your session expired. Please sign in again.' }
           });
+        } else if (
+          status === 403 &&
+          responseMessage === STALE_WORKSPACE_MESSAGE &&
+          !isAuthEndpoint &&
+          !isPublicRoute &&
+          Boolean(localStorage.getItem('pulsewatch_token')) &&
+          !recoveringWorkspaceRef.current
+        ) {
+          const storedWorkspaceId = localStorage.getItem('pulsewatch_workspace_id');
+          const failedWorkspaceId = readRequestWorkspaceId(config?.headers);
+          if (
+            storedWorkspaceId &&
+            (!failedWorkspaceId || failedWorkspaceId === storedWorkspaceId)
+          ) {
+            recoveringWorkspaceRef.current = true;
+            localStorage.removeItem('pulsewatch_workspace_id');
+            setWorkspaceId(null);
+            void getWorkspaces()
+              .then((memberships) => {
+                if (
+                  !localStorage.getItem('pulsewatch_token') ||
+                  localStorage.getItem('pulsewatch_workspace_id')
+                ) {
+                  return;
+                }
+                const nextId = memberships.find((m) => m.active)?.id ?? memberships[0]?.id;
+                if (nextId) {
+                  localStorage.setItem('pulsewatch_workspace_id', nextId);
+                  setWorkspaceId(nextId);
+                }
+              })
+              .catch(() => undefined)
+              .finally(() => {
+                recoveringWorkspaceRef.current = false;
+              });
+          }
         }
         return Promise.reject(error);
       }
