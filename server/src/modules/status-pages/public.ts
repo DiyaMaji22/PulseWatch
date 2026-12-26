@@ -2,7 +2,10 @@
 import Incident from '../../models/Incident.js';
 import Monitor from '../../models/Monitor.js';
 import StatusPage from '../../models/StatusPage.js';
-import { getMonitorUptimeSummaries } from '../../services/monitor.service.js';
+import {
+  getMonitorUptimeSummaries,
+  getMonitorsUptimeHistories
+} from '../../services/monitor.service.js';
 import { asyncHandler } from '../../utils/async-handler.js';
 
 interface PublicIncidentLean {
@@ -61,16 +64,20 @@ export const getPublicStatusPage = asyncHandler(async (req, res) => {
   const monitorFilter: Record<string, unknown> = { _id: { $in: monitorIds } };
   if (page.workspaceId) monitorFilter.workspaceId = page.workspaceId;
 
-  const [monitors, uptimeByMonitor, openIncidents] = await Promise.all([
-    Monitor.find(monitorFilter)
-      .select('name status lastCheckedAt ssl targetRegions regionalStatuses')
-      .lean<PublicMonitorLean[]>(),
-    getMonitorUptimeSummaries(monitorIds, '30d'),
-    Incident.find({ monitorId: { $in: monitorIds }, status: 'OPEN' })
-      .sort({ startedAt: -1 })
-      .select('monitorId region startedAt cause')
-      .lean<PublicIncidentLean[]>()
-  ]);
+  const monitors = await Monitor.find(monitorFilter)
+    .select('name status lastCheckedAt ssl targetRegions regionalStatuses')
+    .lean<PublicMonitorLean[]>();
+  const scopedMonitorIds = monitors.map((monitor) => monitor._id);
+  const [uptimeByMonitor, uptimeHistories, openIncidents] = scopedMonitorIds.length
+    ? await Promise.all([
+        getMonitorUptimeSummaries(scopedMonitorIds, '30d'),
+        getMonitorsUptimeHistories(scopedMonitorIds, 30),
+        Incident.find({ monitorId: { $in: scopedMonitorIds }, status: 'OPEN' })
+          .sort({ startedAt: -1 })
+          .select('monitorId region startedAt cause')
+          .lean<PublicIncidentLean[]>()
+      ])
+    : [new Map(), new Map(), [] as PublicIncidentLean[]];
   const monitorsById = new Map(monitors.map((monitor) => [String(monitor._id), monitor]));
   const incidentsByMonitor = new Map<string, PublicIncidentLean[]>();
   for (const incident of openIncidents) {
@@ -98,6 +105,7 @@ export const getPublicStatusPage = asyncHandler(async (req, res) => {
         ),
         lastCheckedAt: monitor.lastCheckedAt,
         uptimePercentage: uptimeByMonitor.get(String(monitor._id)) || 0,
+        uptimeHistory: uptimeHistories.get(String(monitor._id)) || [],
         currentIncidents: monitorIncidents.map((incident) => ({
           region: incident.region || 'global',
           startedAt: incident.startedAt,

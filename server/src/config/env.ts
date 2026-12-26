@@ -56,6 +56,10 @@ const schema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((value) => value === 'true'),
+  ALLOW_LOCALHOST_TARGETS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   OPS_API_KEY: z.string().default(''),
   SENTRY_DSN: z
     .string()
@@ -113,6 +117,8 @@ if (parsed.data.NODE_ENV === 'production') {
     throw new Error('JWT_SECRET must be a unique, non-placeholder value in production');
   if (parsed.data.RATE_LIMIT_MEMORY_FALLBACK)
     throw new Error('RATE_LIMIT_MEMORY_FALLBACK must be false in production');
+  if (parsed.data.ALLOW_LOCALHOST_TARGETS)
+    throw new Error('ALLOW_LOCALHOST_TARGETS must be false in production');
   if (
     !process.env.OPS_API_KEY ||
     Buffer.byteLength(parsed.data.OPS_API_KEY) < 32 ||

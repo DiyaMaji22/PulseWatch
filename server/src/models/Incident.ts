@@ -16,7 +16,15 @@ const incidentSchema = new mongoose.Schema(
     acknowledgedAt: { type: Date, default: null },
     acknowledgedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     escalationCount: { type: Number, min: 0, default: 0 },
-    lastEscalatedAt: { type: Date, default: null }
+    lastEscalatedAt: { type: Date, default: null },
+    notes: [
+      {
+        text: { type: String, required: true, maxlength: 1000 },
+        authorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+        authorName: { type: String, required: true, maxlength: 80 },
+        createdAt: { type: Date, default: Date.now }
+      }
+    ]
   },
   { timestamps: true }
 );

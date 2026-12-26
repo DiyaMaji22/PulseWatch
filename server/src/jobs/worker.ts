@@ -33,7 +33,9 @@ export async function startMonitorWorker(
   worker = new Worker<MonitorJobData>(
     monitorQueueName(region),
     async (job) => {
-      const monitor = await Monitor.findById(job.data.monitorId).select('+requestHeadersEncrypted');
+      const monitor = await Monitor.findById(job.data.monitorId).select(
+        '+requestHeadersEncrypted +requestBodyEncrypted'
+      );
       if (!monitor || monitor.isPaused)
         return { skipped: true, reason: 'Monitor missing or paused' };
       const result = await pingMonitor(monitor, { region: job.data.region || region });

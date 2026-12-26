@@ -1,4 +1,4 @@
-import type { WorkspaceRole, WorkspaceSettings } from './domain.js';
+import type { ApiKeyScope, WorkspaceRole, WorkspaceSettings } from './domain.js';
 
 declare global {
   namespace Express {
@@ -15,6 +15,10 @@ declare global {
         slug: string;
         role: WorkspaceRole;
         settings?: WorkspaceSettings;
+      };
+      apiKey?: {
+        id: string;
+        scopes: ApiKeyScope[];
       };
     }
   }

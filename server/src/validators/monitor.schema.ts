@@ -108,6 +108,26 @@ const notifications = z
     telegramChatId: z.string().max(100).optional().or(z.literal(''))
   })
   .strict();
+const maintenanceWindowSchema = z
+  .object({
+    startAt: z.string().datetime(),
+    endAt: z.string().datetime(),
+    label: z.string().trim().max(80).default(''),
+    recurringWeekly: z.boolean().default(false)
+  })
+  .strict()
+  .refine((w) => new Date(w.endAt) > new Date(w.startAt), 'Window end must be after start')
+  .refine(
+    (w) =>
+      !w.recurringWeekly ||
+      new Date(w.endAt).getTime() - new Date(w.startAt).getTime() < 7 * 86_400_000,
+    'Recurring weekly windows must be shorter than 7 days'
+  );
+const tagSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9][a-z0-9-]{0,23}$/, 'Tags must use lowercase letters, numbers, or hyphens');
 const monitorFields = {
   name: z
     .string()
@@ -119,7 +139,18 @@ const monitorFields = {
       'Monitor name cannot contain control characters'
     ),
   url: urlSchema,
-  method: z.enum(['GET', 'HEAD']),
+  checkType: z.enum(['http', 'tcp', 'dns']),
+  method: z.enum(['GET', 'HEAD', 'POST']),
+  requestBody: z.string().max(16384),
+  tcpPort: z.number().int().min(1).max(65535).nullable(),
+  dnsRecordType: z.enum(['A', 'AAAA', 'CNAME', 'TXT', 'MX']).nullable(),
+  dnsExpectedValue: z.string().trim().max(255),
+  failureThreshold: z.number().int().min(1).max(10),
+  tags: z
+    .array(tagSchema)
+    .max(10)
+    .refine((items) => new Set(items).size === items.length, 'Tags must be unique'),
+  maintenanceWindows: z.array(maintenanceWindowSchema).max(10),
   intervalMinutes: z.union([z.literal(1), z.literal(5), z.literal(15)]),
   expectedStatus: z.number().int().min(100).max(599),
   timeoutMs: z.number().int().min(1000).max(30000),
@@ -137,7 +168,15 @@ export const createMonitorSchema = z
   .object({
     name: monitorFields.name,
     url: monitorFields.url,
+    checkType: monitorFields.checkType.default('http'),
     method: monitorFields.method.default('GET'),
+    requestBody: monitorFields.requestBody.optional(),
+    tcpPort: monitorFields.tcpPort.optional(),
+    dnsRecordType: monitorFields.dnsRecordType.optional(),
+    dnsExpectedValue: monitorFields.dnsExpectedValue.optional(),
+    failureThreshold: monitorFields.failureThreshold.default(2),
+    tags: monitorFields.tags.default([]),
+    maintenanceWindows: monitorFields.maintenanceWindows.default([]),
     intervalMinutes: monitorFields.intervalMinutes.default(5),
     expectedStatus: monitorFields.expectedStatus.default(200),
     timeoutMs: monitorFields.timeoutMs.default(5000),
@@ -155,3 +194,13 @@ export const updateMonitorSchema = z
   .refine((value) => Object.keys(value).length > 0, 'At least one field must be supplied');
 // 0 ends maintenance; the maximum is one week.
 export const maintenanceSchema = z.object({ minutes: z.number().int().min(0).max(10080) }).strict();
+export const bulkMonitorSchema = z
+  .object({
+    ids: z
+      .array(z.string().regex(/^[a-f\d]{24}$/i, 'Invalid monitor ID'))
+      .min(1)
+      .max(500),
+    action: z.enum(['pause', 'resume', 'delete', 'maintenance']),
+    minutes: z.number().int().min(0).max(10080).optional()
+  })
+  .strict();

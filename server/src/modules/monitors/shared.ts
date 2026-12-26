@@ -3,7 +3,7 @@ import { encryptSecret } from '../../services/crypto.service.js';
 import type { EncryptedNotificationConfig, NotificationInput } from '../../types/domain.js';
 
 export const SECRET_SELECT =
-  '+notifications.discordWebhookEncrypted +notifications.telegramBotTokenEncrypted +notifications.telegramChatId +requestHeadersEncrypted';
+  '+notifications.discordWebhookEncrypted +notifications.telegramBotTokenEncrypted +notifications.telegramChatId +requestHeadersEncrypted +requestBodyEncrypted';
 
 type SerializableMonitor = {
   toObject?: () => Record<string, unknown>;
@@ -22,6 +22,8 @@ export function serializeMonitor(monitor: SerializableMonitor | object): Record<
   };
   result.hasCustomHeaders = Boolean(result.requestHeadersEncrypted);
   delete result.requestHeadersEncrypted;
+  result.hasRequestBody = Boolean(result.requestBodyEncrypted);
+  delete result.requestBodyEncrypted;
   return result;
 }
 

@@ -11,6 +11,35 @@ const BLOCKED_HOSTNAMES = new Set([
   'instance-data'
 ]);
 
+const BLOCKED_HOSTNAME_SUFFIXES = ['.local', '.internal', '.arpa', '.consul', '.svc'];
+
+export interface TargetValidationOptions {
+  allowLoopback?: boolean;
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  return hostname === 'localhost' || hostname.endsWith('.localhost');
+}
+
+function isReservedHostname(hostname: string, allowLoopback = false): boolean {
+  if (!hostname) return true;
+  if (isLoopbackHostname(hostname)) return !allowLoopback;
+  return (
+    BLOCKED_HOSTNAMES.has(hostname) ||
+    BLOCKED_HOSTNAME_SUFFIXES.some((suffix) => hostname.endsWith(suffix))
+  );
+}
+
+export function isLoopbackAddress(address: string): boolean {
+  if (!net.isIP(address)) return false;
+  try {
+    const parsed = ipaddr.process(address);
+    return parsed.range() === 'loopback';
+  } catch {
+    return false;
+  }
+}
+
 export type DnsAllLookup = (
   hostname: string,
   options: { all: true; verbatim: true }
@@ -28,8 +57,10 @@ export function isPublicAddress(address: string): boolean {
 
 export async function resolvePublicTarget(
   inputUrl: string | URL,
-  lookup: DnsAllLookup = dns.lookup as unknown as DnsAllLookup
+  lookup: DnsAllLookup = dns.lookup as unknown as DnsAllLookup,
+  options: TargetValidationOptions = {}
 ): Promise<PinnedTarget> {
+  const allowLoopback = Boolean(options.allowLoopback);
   const url = inputUrl instanceof URL ? inputUrl : new URL(inputUrl);
   if (!['http:', 'https:'].includes(url.protocol)) {
     throw new Error('Only HTTP and HTTPS targets are allowed');
@@ -41,15 +72,12 @@ export async function resolvePublicTarget(
     .replace(/^\[|\]$/g, '')
     .replace(/\.$/, '')
     .toLowerCase();
-  if (
-    !hostname ||
-    BLOCKED_HOSTNAMES.has(hostname) ||
-    hostname.endsWith('.localhost') ||
-    hostname.endsWith('.local')
-  ) {
+  if (isReservedHostname(hostname, allowLoopback)) {
     throw new Error('Target hostname is reserved and cannot be monitored');
   }
 
+  const targetIsLoopback =
+    allowLoopback && (isLoopbackHostname(hostname) || isLoopbackAddress(hostname));
   let records: DnsAddressRecord[];
   if (net.isIP(hostname)) {
     records = [{ address: hostname, family: net.isIP(hostname) }];
@@ -60,10 +88,18 @@ export async function resolvePublicTarget(
       throw new Error('Target hostname could not be resolved');
     }
   }
-  if (!records?.length || records.some((record) => !isPublicAddress(record.address))) {
-    throw new Error('Target resolves to a private or non-public network address');
+  const addressAllowed = targetIsLoopback ? isLoopbackAddress : isPublicAddress;
+  if (!records?.length || records.some((record) => !addressAllowed(record.address))) {
+    throw new Error(
+      targetIsLoopback
+        ? 'Localhost target must resolve exclusively to loopback addresses'
+        : 'Target resolves to a private or non-public network address'
+    );
   }
-  return { hostname, addresses: records, selected: records[0] };
+  const selected = targetIsLoopback
+    ? records.find((record) => record.family === 4) || records[0]
+    : records[0];
+  return { hostname, addresses: records, selected };
 }
 
 type PinnedLookupCallback = (
@@ -99,7 +135,11 @@ export async function assertSafeHttpUrl(inputUrl: string | URL): Promise<PinnedT
   return resolvePublicTarget(inputUrl);
 }
 
-export function assertUrlSyntaxAllowed(inputUrl: string | URL): true {
+export function assertUrlSyntaxAllowed(
+  inputUrl: string | URL,
+  options: TargetValidationOptions = {}
+): true {
+  const allowLoopback = Boolean(options.allowLoopback);
   const url = inputUrl instanceof URL ? inputUrl : new URL(inputUrl);
   const fail = (message: string): never => {
     throw Object.assign(new Error(message), { statusCode: 400 });
@@ -112,16 +152,16 @@ export function assertUrlSyntaxAllowed(inputUrl: string | URL): true {
     .replace(/^\[|\]$/g, '')
     .replace(/\.$/, '')
     .toLowerCase();
-  if (
-    !hostname ||
-    BLOCKED_HOSTNAMES.has(hostname) ||
-    hostname.endsWith('.localhost') ||
-    hostname.endsWith('.local')
-  ) {
+  if (isReservedHostname(hostname, allowLoopback)) {
     fail('Target hostname is reserved and cannot be monitored');
   }
-  if (net.isIP(hostname) && !isPublicAddress(hostname)) {
-    fail('Target resolves to a private or non-public network address');
+  if (net.isIP(hostname)) {
+    const allowed = allowLoopback
+      ? isPublicAddress(hostname) || isLoopbackAddress(hostname)
+      : isPublicAddress(hostname);
+    if (!allowed) {
+      fail('Target resolves to a private or non-public network address');
+    }
   }
   return true;
 }

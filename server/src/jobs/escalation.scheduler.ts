@@ -5,6 +5,7 @@ import Monitor from '../models/Monitor.js';
 import Workspace from '../models/Workspace.js';
 import { sendMonitorAlert } from '../services/alert.service.js';
 import { dispatchWorkspaceWebhook } from '../services/webhook.service.js';
+import { isMonitorInMaintenance } from '../utils/maintenance.js';
 
 function errorLabel(error: unknown): string {
   const details = error as { code?: unknown; name?: unknown } | null | undefined;
@@ -28,9 +29,9 @@ export async function escalateUnacknowledgedIncidents(
   let escalated = 0;
   for (const incident of candidates) {
     const monitor = await Monitor.findById(incident.monitorId).select(
-      'workspaceId name url maintenanceUntil'
+      'workspaceId name url maintenanceUntil maintenanceWindows'
     );
-    if (!monitor?.workspaceId || (monitor.maintenanceUntil && monitor.maintenanceUntil > now)) {
+    if (!monitor?.workspaceId || isMonitorInMaintenance(monitor, now)) {
       continue;
     }
     const workspace = await Workspace.findById(monitor.workspaceId).select(

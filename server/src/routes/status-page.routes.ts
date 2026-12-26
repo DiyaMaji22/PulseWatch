@@ -5,7 +5,7 @@ import {
   listStatusPages,
   updateStatusPage
 } from '../controllers/status-page.controller.js';
-import { requireAuth, requireWorkspaceRole } from '../middlewares/auth.middleware.js';
+import { rejectApiKey, requireAuth, requireWorkspaceRole } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import {
   createStatusPageSchema,
@@ -13,7 +13,7 @@ import {
 } from '../validators/status-page.schema.js';
 
 const router = Router();
-router.use(requireAuth);
+router.use(requireAuth, rejectApiKey);
 router.get('/', listStatusPages);
 router.post(
   '/',

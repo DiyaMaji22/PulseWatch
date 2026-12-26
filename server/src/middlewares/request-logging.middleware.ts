@@ -4,6 +4,10 @@ import { env } from '../config/env.js';
 
 const SAFE_REQUEST_ID = /^[a-zA-Z0-9._-]{8,80}$/;
 
+export function redactLogPath(path: string): string {
+  return path.replace(/\b[a-f0-9]{48}\b/gi, ':token');
+}
+
 /**
  * Emit one structured log line per request. Deliberately omit query strings,
  * request bodies, authorization/cookie headers, and client IPs because they
@@ -27,7 +31,7 @@ export function requestLogging(req: Request, res: Response, next: NextFunction):
       requestId,
       method: req.method,
       // req.path excludes query parameters, which may contain tokens or secrets.
-      path: req.path,
+      path: redactLogPath(req.path),
       statusCode: res.statusCode,
       durationMs: Math.round(durationMs * 100) / 100
     };

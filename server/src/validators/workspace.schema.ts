@@ -39,11 +39,13 @@ export const webhookSchema = z
           'incident.acknowledged',
           'incident.escalated',
           'incident.resolved',
-          'ssl.expiring'
+          'ssl.expiring',
+          'heartbeat.missed',
+          'heartbeat.recovered'
         ])
       )
       .min(1)
-      .max(5)
+      .max(7)
       .default(['incident.opened', 'incident.resolved'])
   })
   .strict();

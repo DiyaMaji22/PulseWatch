@@ -3,7 +3,7 @@ import CheckLog from '../models/CheckLog.js';
 import Incident from '../models/Incident.js';
 import Monitor from '../models/Monitor.js';
 import StatusPage from '../models/StatusPage.js';
-import type { TimeRange } from '../types/domain.js';
+import type { TimeRange, UptimeDayBucket } from '../types/domain.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RANGE_MS: Record<TimeRange, number> = {
@@ -38,7 +38,9 @@ export interface MonitorStatsResult {
 }
 
 export async function getOwnedMonitor(monitorId: string, workspaceId: string) {
-  return Monitor.findOne({ _id: monitorId, workspaceId }).select('+requestHeadersEncrypted');
+  return Monitor.findOne({ _id: monitorId, workspaceId }).select(
+    '+requestHeadersEncrypted +requestBodyEncrypted'
+  );
 }
 
 export async function deleteMonitorAndHistory(monitorId: unknown) {
@@ -245,4 +247,132 @@ export async function getMonitorUptimeSummaries(
       row.totalChecks ? Math.round((row.upChecks / row.totalChecks) * 10000) / 100 : 0
     ])
   );
+}
+
+function formatUtcDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function bucketStatus(
+  uptimePercentage: number | null,
+  totalChecks: number
+): UptimeDayBucket['status'] {
+  if (totalChecks === 0 || uptimePercentage === null) return 'NO_DATA';
+  if (uptimePercentage >= 99.5) return 'UP';
+  if (uptimePercentage >= 90) return 'DEGRADED';
+  return 'DOWN';
+}
+
+function utcDayWindow(days: number): { since: Date; dates: string[] } {
+  const clampedDays = Math.max(1, Math.min(90, Math.floor(Number(days) || 30)));
+  const now = new Date();
+  const todayUtcStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const since = new Date(todayUtcStart - (clampedDays - 1) * DAY_MS);
+  const dates: string[] = [];
+  for (let i = clampedDays - 1; i >= 0; i -= 1) {
+    dates.push(formatUtcDate(new Date(todayUtcStart - i * DAY_MS)));
+  }
+  return { since, dates };
+}
+
+function buildUtcDayBuckets(
+  dates: string[],
+  countsByDate: Map<string, { totalChecks: number; upChecks: number }>
+): UptimeDayBucket[] {
+  return dates.map((date) => {
+    const row = countsByDate.get(date);
+    const totalChecks = row?.totalChecks || 0;
+    const upChecks = row?.upChecks || 0;
+    const uptimePercentage = totalChecks
+      ? Math.round((upChecks / totalChecks) * 10000) / 100
+      : null;
+    return {
+      date,
+      totalChecks,
+      upChecks,
+      uptimePercentage,
+      status: bucketStatus(uptimePercentage, totalChecks)
+    };
+  });
+}
+
+export async function getMonitorUptimeHistory(
+  monitorId: unknown,
+  days: number = 30,
+  region: string | null = null
+): Promise<UptimeDayBucket[]> {
+  const { since, dates } = utcDayWindow(days);
+  const rows = await CheckLog.aggregate<{
+    _id: string;
+    totalChecks: number;
+    upChecks: number;
+  }>([
+    {
+      $match: {
+        ...COUNTED,
+        monitorId: new mongoose.Types.ObjectId(String(monitorId)),
+        ...(region ? { region } : {}),
+        checkedAt: { $gte: since }
+      }
+    },
+    {
+      $group: {
+        _id: { $dateToString: { format: '%Y-%m-%d', date: '$checkedAt', timezone: 'UTC' } },
+        totalChecks: { $sum: 1 },
+        upChecks: { $sum: { $cond: ['$isUp', 1, 0] } }
+      }
+    }
+  ]);
+  const countsByDate = new Map(
+    rows.map((row) => [row._id, { totalChecks: row.totalChecks, upChecks: row.upChecks }])
+  );
+  return buildUtcDayBuckets(dates, countsByDate);
+}
+
+export async function getMonitorsUptimeHistories(
+  monitorIds: unknown[],
+  days: number = 30
+): Promise<Map<string, UptimeDayBucket[]>> {
+  const result = new Map<string, UptimeDayBucket[]>();
+  if (!monitorIds?.length) return result;
+  const { since, dates } = utcDayWindow(days);
+  const objectIds = monitorIds.map((id) => new mongoose.Types.ObjectId(String(id)));
+  const rows = await CheckLog.aggregate<{
+    _id: { monitorId: mongoose.Types.ObjectId; date: string };
+    totalChecks: number;
+    upChecks: number;
+  }>([
+    {
+      $match: {
+        ...COUNTED,
+        monitorId: { $in: objectIds },
+        checkedAt: { $gte: since }
+      }
+    },
+    {
+      $group: {
+        _id: {
+          monitorId: '$monitorId',
+          date: { $dateToString: { format: '%Y-%m-%d', date: '$checkedAt', timezone: 'UTC' } }
+        },
+        totalChecks: { $sum: 1 },
+        upChecks: { $sum: { $cond: ['$isUp', 1, 0] } }
+      }
+    }
+  ]);
+  const byMonitor = new Map<string, Map<string, { totalChecks: number; upChecks: number }>>();
+  for (const row of rows) {
+    const monitorKey = String(row._id.monitorId);
+    let countsByDate = byMonitor.get(monitorKey);
+    if (!countsByDate) {
+      countsByDate = new Map();
+      byMonitor.set(monitorKey, countsByDate);
+    }
+    countsByDate.set(row._id.date, { totalChecks: row.totalChecks, upChecks: row.upChecks });
+  }
+  for (const id of monitorIds) {
+    const key = String(id);
+    result.set(key, buildUtcDayBuckets(dates, byMonitor.get(key) || new Map()));
+  }
+  return result;
 }

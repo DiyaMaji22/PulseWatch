@@ -6,6 +6,11 @@ import WorkspaceMember from '../../models/WorkspaceMember.js';
 import { asyncHandler } from '../../utils/async-handler.js';
 
 export const inviteWorkspaceMember = asyncHandler(async (req, res) => {
+  if (req.body.role === 'admin' && req.workspace!.role !== 'owner') {
+    return res
+      .status(403)
+      .json({ success: false, message: 'Only workspace owners can invite admins' });
+  }
   const email = String(req.body.email).toLowerCase();
   const existingUser = await User.findOne({ email }).select('_id');
   if (
@@ -93,6 +98,14 @@ export const updateMemberRole = asyncHandler(async (req, res) => {
       message: 'Transfer workspace ownership before changing the owner role'
     });
   }
+  if (
+    (membership.role === 'admin' || req.body.role === 'admin') &&
+    req.workspace!.role !== 'owner'
+  ) {
+    return res
+      .status(403)
+      .json({ success: false, message: 'Only workspace owners can manage admin roles' });
+  }
   membership.role = req.body.role;
   await membership.save();
   return res.json({ success: true, data: { id: membership._id, role: membership.role } });
@@ -112,6 +125,11 @@ export const removeWorkspaceMember = asyncHandler(async (req, res) => {
       message:
         'The workspace owner cannot be removed; members may leave through a separate account workflow'
     });
+  }
+  if (membership.role === 'admin' && req.workspace!.role !== 'owner') {
+    return res
+      .status(403)
+      .json({ success: false, message: 'Only workspace owners can remove admins' });
   }
   await membership.deleteOne();
   return res.json({ success: true, message: 'Workspace member removed' });

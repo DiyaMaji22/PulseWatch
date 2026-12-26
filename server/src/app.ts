@@ -7,6 +7,8 @@ import { distributedRateLimit } from './middlewares/distributed-rate-limit.middl
 import { errorHandler, notFound } from './middlewares/error.middleware.js';
 import { requestLogging } from './middlewares/request-logging.middleware.js';
 import authRoutes from './routes/auth.routes.js';
+import eventsRoutes from './routes/events.routes.js';
+import { heartbeatPingRoutes, heartbeatRoutes } from './routes/heartbeat.routes.js';
 import monitorRoutes from './routes/monitor.routes.js';
 import opsRoutes from './routes/ops.routes.js';
 import publicStatusRoutes from './routes/public-status.routes.js';
@@ -54,6 +56,17 @@ app.use(
   distributedRateLimit({ windowMs: 60 * 1000, limit: 90, keyPrefix: 'workspace-ip' })
 );
 
+app.use(
+  '/api/public/heartbeat',
+  distributedRateLimit({ windowMs: 60_000, limit: 300, keyPrefix: 'heartbeat-ip' }),
+  heartbeatPingRoutes
+);
+app.use(
+  '/api/heartbeats',
+  distributedRateLimit({ windowMs: 60_000, limit: 90, keyPrefix: 'heartbeats-ip' }),
+  heartbeatRoutes
+);
+
 app.get('/api/health', (_req, res) =>
   res.set('Cache-Control', 'no-store').json({
     success: true,
@@ -73,6 +86,11 @@ app.get('/api/health/live', (_req, res) =>
 );
 app.get('/api/health/ready', readinessHandler);
 app.use('/api/auth', authRoutes);
+app.use(
+  '/api/events',
+  distributedRateLimit({ windowMs: 60_000, limit: 60, keyPrefix: 'events-ip' }),
+  eventsRoutes
+);
 app.use('/api/monitors', monitorRoutes);
 app.use('/api/status-pages', statusPageRoutes);
 app.use('/api/public/status', publicStatusRoutes);

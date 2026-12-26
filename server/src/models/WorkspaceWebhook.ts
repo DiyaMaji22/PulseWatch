@@ -18,7 +18,9 @@ const webhookSchema = new mongoose.Schema(
         'incident.acknowledged',
         'incident.escalated',
         'incident.resolved',
-        'ssl.expiring'
+        'ssl.expiring',
+        'heartbeat.missed',
+        'heartbeat.recovered'
       ],
       default: ['incident.opened', 'incident.resolved']
     },
