@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, Copy, ExternalLink, Globe2, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Copy, ExternalLink, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import {
   createStatusPage,
   deleteStatusPage,
   getMonitors,
   getStatusPages
 } from '../api/monitor.api';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useAuth } from '../context/AuthContext';
 import type { Monitor, StatusPage } from '../types';
 import { getErrorMessage, isCanceledError } from '../utils/getErrorMessage';
@@ -109,177 +114,199 @@ export default function StatusPages() {
   };
 
   return (
-    <main className="min-h-screen">
-      <header className="border-b border-slate-800 bg-ink-950/80">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
-          <Link to="/" className="btn-ghost">
-            <ArrowLeft size={16} /> Dashboard
-          </Link>
-          <button
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+      <header>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="editorial-kicker">Public Bulletin</p>
+            <h1 className="mt-1 font-serif text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+              Status pages
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+              Share a live, read-only view of selected services with customers and stakeholders.
+            </p>
+          </div>
+          <Button
             type="button"
-            className="btn-secondary"
+            variant="outline"
+            size="sm"
             onClick={() => void load()}
             disabled={loading}
           >
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
-          </button>
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+          </Button>
         </div>
+        <div className="editorial-rule-double mt-5" />
       </header>
-      <div className="mx-auto max-w-5xl px-4 py-8">
-        <div className="mb-7">
-          <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] text-sky-400">
-            <Globe2 size={14} /> Public visibility
-          </div>
-          <h1 className="text-3xl font-semibold text-white">Status pages</h1>
-          <p className="mt-2 text-sm text-slate-500">
-            Share a live, read-only view of selected services with customers and stakeholders.
-          </p>
-        </div>
-        {error && (
-          <div
-            role="alert"
-            className="mb-5 rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-sm text-rose-300"
+
+      {error && (
+        <Alert variant="destructive" className="mt-5">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {notice && (
+        <Alert
+          variant="success"
+          role="status"
+          className="mt-5 flex items-center justify-between gap-3"
+        >
+          <AlertDescription>{notice}</AlertDescription>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="shrink-0 text-success hover:bg-success/10 hover:text-success"
+            onClick={() => setNotice('')}
           >
-            {error}
-          </div>
-        )}
-        {notice && (
-          <div
-            role="status"
-            className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-300"
-          >
-            <span>{notice}</span>
-            <button
-              type="button"
-              className="text-xs font-medium text-emerald-200 hover:text-white"
-              onClick={() => setNotice('')}
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
-        <section className="panel mb-6 p-5 sm:p-6">
-          <h2 className="mb-4 font-semibold text-slate-100">Create a public page</h2>
-          <form className="space-y-4" onSubmit={(event) => void create(event)}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="space-y-1.5">
-                <span className="text-xs text-slate-400">Page title</span>
-                <input
-                  className="input"
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  required
-                  maxLength={100}
-                />
-              </label>
-              <label className="space-y-1.5">
-                <span className="text-xs text-slate-400">Description</span>
-                <input
-                  className="input"
-                  value={description}
-                  onChange={(event) => setDescription(event.target.value)}
-                  maxLength={500}
-                />
-              </label>
-            </div>
-            <div>
-              <p className="mb-2 text-xs font-medium text-slate-400">Services to display</p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {monitors.map((monitor) => (
-                  <label
-                    key={monitor._id}
-                    className="flex items-center gap-2 rounded-lg border border-slate-800 px-3 py-2 text-sm text-slate-300"
+            Dismiss
+          </Button>
+        </Alert>
+      )}
+
+      <section className="mt-6">
+        <Card>
+          <CardHeader className="border-b border-border py-4">
+            <CardTitle>Create a public page</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-5">
+            <form className="space-y-5" onSubmit={(event) => void create(event)}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="status-page-title">Page title</Label>
+                  <Input
+                    id="status-page-title"
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    required
+                    maxLength={100}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="status-page-description">Description</Label>
+                  <Input
+                    id="status-page-description"
+                    value={description}
+                    onChange={(event) => setDescription(event.target.value)}
+                    maxLength={500}
+                  />
+                </div>
+              </div>
+              <div>
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Services to display
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {monitors.map((monitor) => (
+                    <label
+                      key={monitor._id}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-[var(--radius)] border border-border bg-background/60 px-3 py-2 text-sm text-foreground transition-colors hover:border-foreground/50"
+                    >
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-primary"
+                        checked={selected.includes(monitor._id)}
+                        onChange={(event) =>
+                          setSelected((current) =>
+                            event.target.checked
+                              ? [...current, monitor._id]
+                              : current.filter((id) => id !== monitor._id)
+                          )
+                        }
+                      />
+                      {monitor.name}
+                    </label>
+                  ))}
+                </div>
+                {monitors.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Create a monitor before adding services to a status page.
+                  </p>
+                )}
+              </div>
+              <Button type="submit" disabled={saving || !title.trim()}>
+                <Plus size={15} />
+                {saving ? 'Creating…' : 'Create status page'}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="mt-6">
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b border-border py-4">
+            <CardTitle>Your pages</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0 sm:p-0">
+            {loading ? (
+              <p className="p-8 text-center text-sm text-muted-foreground">Loading…</p>
+            ) : pages.length === 0 ? (
+              <p className="p-8 text-center text-sm text-muted-foreground">
+                No public status pages yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-border">
+                {pages.map((page) => (
+                  <article
+                    key={page._id}
+                    className="flex flex-col justify-between gap-4 p-5 transition-colors hover:bg-secondary/35 sm:flex-row sm:items-center sm:px-6"
                   >
-                    <input
-                      type="checkbox"
-                      className="accent-sky-500"
-                      checked={selected.includes(monitor._id)}
-                      onChange={(event) =>
-                        setSelected((current) =>
-                          event.target.checked
-                            ? [...current, monitor._id]
-                            : current.filter((id) => id !== monitor._id)
-                        )
-                      }
-                    />
-                    {monitor.name}
-                  </label>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-serif text-lg font-medium leading-snug text-foreground">
+                          {page.title}
+                        </p>
+                        <Badge variant={page.isPublic ? 'outline' : 'secondary'}>
+                          {page.isPublic ? 'Public' : 'Hidden'}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                        {page.monitorIds.length} monitored service(s)
+                      </p>
+                      <a
+                        className="mt-1.5 inline-flex items-center gap-1 break-all text-xs text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
+                        href={page.publicUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {page.publicUrl}
+                        <ExternalLink size={12} className="shrink-0" />
+                      </a>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void copyUrl(page.publicUrl)}
+                      >
+                        <Copy size={14} /> Copy URL
+                      </Button>
+                      <Button asChild size="sm">
+                        <a href={page.publicUrl} target="_blank" rel="noreferrer">
+                          Preview <ExternalLink size={14} />
+                        </a>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="hover:text-destructive"
+                        onClick={() => void remove(page)}
+                        title="Delete status page"
+                        aria-label="Delete status page"
+                      >
+                        <Trash2 size={15} />
+                      </Button>
+                    </div>
+                  </article>
                 ))}
               </div>
-              {monitors.length === 0 && (
-                <p className="text-xs text-slate-500">
-                  Create a monitor before adding services to a status page.
-                </p>
-              )}
-            </div>
-            <button type="submit" className="btn-primary" disabled={saving || !title.trim()}>
-              <Plus size={16} />
-              {saving ? 'Creating…' : 'Create status page'}
-            </button>
-          </form>
-        </section>
-        <section className="panel overflow-hidden">
-          <div className="border-b border-slate-800 px-5 py-4">
-            <h2 className="font-semibold text-slate-100">Your pages</h2>
-          </div>
-          {loading ? (
-            <p className="p-8 text-center text-sm text-slate-500">Loading…</p>
-          ) : pages.length === 0 ? (
-            <p className="p-8 text-center text-sm text-slate-500">No public status pages yet.</p>
-          ) : (
-            <div className="divide-y divide-slate-800">
-              {pages.map((page) => (
-                <article
-                  key={page._id}
-                  className="flex flex-col justify-between gap-3 p-5 sm:flex-row sm:items-center"
-                >
-                  <div>
-                    <p className="font-medium text-slate-100">{page.title}</p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {page.monitorIds.length} monitored service(s) ·{' '}
-                      {page.isPublic ? 'Public' : 'Hidden'}
-                    </p>
-                    <a
-                      className="mt-2 inline-flex items-center gap-1 text-xs text-sky-300"
-                      href={page.publicUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {page.publicUrl}
-                      <ExternalLink size={12} />
-                    </a>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => void copyUrl(page.publicUrl)}
-                    >
-                      <Copy size={14} /> Copy URL
-                    </button>
-                    <a
-                      className="btn-primary"
-                      href={page.publicUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Preview <ExternalLink size={14} />
-                    </a>
-                    <button
-                      type="button"
-                      className="btn-ghost hover:text-rose-300"
-                      onClick={() => void remove(page)}
-                      title="Delete status page"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+            )}
+          </CardContent>
+        </Card>
+      </section>
     </main>
   );
 }

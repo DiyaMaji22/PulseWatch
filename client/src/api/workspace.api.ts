@@ -1,14 +1,18 @@
 import type {
   AcceptInvitationResult,
+  ApiKeyScope,
   ApiMessageResponse,
   AssignableWorkspaceRole,
   CreatedWebhook,
+  CreatedWorkspaceApiKey,
   CreateWebhookPayload,
   InvitationResult,
   InviteMemberPayload,
   SloRange,
   SloReport,
   UpdateWorkspacePayload,
+  WebhookDelivery,
+  WorkspaceApiKey,
   WorkspaceDetails,
   WorkspaceMembership,
   WorkspaceRecord
@@ -58,4 +62,24 @@ export const createWorkspaceWebhook = (payload: CreateWebhookPayload) =>
 
 export const deleteWorkspaceWebhook = async (id: string): Promise<ApiMessageResponse> =>
   (await api.request<ApiMessageResponse>({ method: 'delete', url: `/workspace/webhooks/${id}` }))
+    .data;
+
+export const getWebhookDeliveries = (webhookId: string, signal?: AbortSignal) =>
+  request<WebhookDelivery[]>({
+    method: 'get',
+    url: `/workspace/webhooks/${webhookId}/deliveries`,
+    signal
+  });
+
+export const testWorkspaceWebhook = (webhookId: string) =>
+  request<WebhookDelivery>({ method: 'post', url: `/workspace/webhooks/${webhookId}/test` });
+
+export const getApiKeys = (signal?: AbortSignal) =>
+  request<WorkspaceApiKey[]>({ method: 'get', url: '/workspace/api-keys', signal });
+
+export const createApiKey = (payload: { name: string; scopes: ApiKeyScope[] }) =>
+  request<CreatedWorkspaceApiKey>({ method: 'post', url: '/workspace/api-keys', data: payload });
+
+export const revokeApiKey = async (keyId: string): Promise<ApiMessageResponse> =>
+  (await api.request<ApiMessageResponse>({ method: 'delete', url: `/workspace/api-keys/${keyId}` }))
     .data;

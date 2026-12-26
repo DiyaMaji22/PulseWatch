@@ -1,59 +1,64 @@
+// Fleet health headline with a proportional up/down bar.
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import type { Summary } from '../types';
-import { Activity, ArrowDownUp, CheckCircle2, Server } from 'lucide-react';
 
-const cards: {
-  key: keyof Summary;
-  label: string;
-  icon: typeof Server;
-  tone: string;
-  bg: string;
-}[] = [
-  {
-    key: 'total',
-    label: 'Total monitors',
-    icon: Server,
-    tone: 'text-sky-300',
-    bg: 'bg-sky-400/10'
-  },
-  {
-    key: 'up',
-    label: 'Services up',
-    icon: CheckCircle2,
-    tone: 'text-emerald-300',
-    bg: 'bg-emerald-400/10'
-  },
-  {
-    key: 'down',
-    label: 'Services down',
-    icon: Activity,
-    tone: 'text-rose-300',
-    bg: 'bg-rose-400/10'
-  },
-  {
-    key: 'latency',
-    label: 'Average latency',
-    icon: ArrowDownUp,
-    tone: 'text-violet-300',
-    bg: 'bg-violet-400/10'
-  }
-];
+function headline({ total, up, down }: Summary) {
+  if (!total) return 'Add a monitor to start watching';
+  if (down) return `${down} ${down === 1 ? 'service is' : 'services are'} down`;
+  if (up === total) return total === 1 ? 'Your service is up' : `All ${total} services are up`;
+  return `${up} of ${total} services confirmed up`;
+}
 
 export default function SummaryCards({ summary }: { summary: Summary }) {
+  const { total, up, down, latency } = summary;
+  const share = (count: number) => `${total ? (count / total) * 100 : 0}%`;
+  const accentBorder = down
+    ? 'border-l-4 border-l-destructive'
+    : total && up === total
+      ? 'border-l-4 border-l-success'
+      : 'border-l-4 border-l-foreground';
+
+  const metrics: Array<{ label: string; value: string | number; valueClass?: string }> = [
+    { label: 'Up', value: up, valueClass: up > 0 ? 'text-success' : undefined },
+    { label: 'Down', value: down, valueClass: down > 0 ? 'text-destructive' : undefined },
+    { label: 'Other', value: total - up - down },
+    { label: 'Avg. response', value: latency ? `${Math.round(latency)} ms` : 'No data' }
+  ];
+
   return (
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map(({ key, label, icon: Icon, tone, bg }) => (
-        <article key={key} className="panel flex items-center gap-4 p-5">
-          <div className={`grid h-11 w-11 place-items-center rounded-xl ${bg} ${tone}`}>
-            <Icon size={19} />
+    <Card
+      aria-live="polite"
+      className={cn('overflow-hidden border-t-2 border-t-foreground', accentBorder)}
+    >
+      <section className="p-6 sm:p-8">
+        <p className="editorial-kicker">Fleet Summary · 24-Hour Window</p>
+        <h2 className="mt-2 font-serif text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-5xl">
+          {headline(summary)}
+        </h2>
+        <div className="mt-6 flex h-2 overflow-hidden rounded-[2px] bg-muted" aria-hidden="true">
+          <span className="bg-success transition-all" style={{ width: share(up) }} />
+          <span className="bg-destructive transition-all" style={{ width: share(down) }} />
+        </div>
+      </section>
+      <dl className="grid grid-cols-2 border-t border-border bg-secondary/25 sm:grid-cols-4 sm:divide-x sm:divide-border">
+        {metrics.map(({ label, value, valueClass }) => (
+          <div
+            key={label}
+            className="px-5 py-4 odd:border-r odd:border-border sm:odd:border-r-0 [&:nth-child(-n+2)]:border-b [&:nth-child(-n+2)]:border-border sm:[&:nth-child(-n+2)]:border-b-0"
+          >
+            <dt className="editorial-kicker text-[10px]">{label}</dt>
+            <dd
+              className={cn(
+                'mt-1 font-serif text-2xl font-semibold tabular-nums text-foreground',
+                valueClass
+              )}
+            >
+              {value}
+            </dd>
           </div>
-          <div>
-            <p className="text-xs font-medium text-slate-500">{label}</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-100">
-              {key === 'latency' ? `${Math.round(summary.latency)} ms` : summary[key]}
-            </p>
-          </div>
-        </article>
-      ))}
-    </section>
+        ))}
+      </dl>
+    </Card>
   );
 }

@@ -9,7 +9,14 @@ import {
   type LucideIcon
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useAuth } from '../context/AuthContext';
+import AuroraBackdrop from '../components/AuroraBackdrop';
+import ThemeToggle from '../components/ThemeToggle';
 import { getErrorMessage } from '../utils/getErrorMessage';
 
 export default function Login() {
@@ -44,9 +51,10 @@ export default function Login() {
     >
       <form onSubmit={submit} className="space-y-4">
         {error && <ErrorBox>{error}</ErrorBox>}
-        <Input label="Email address" icon={Mail}>
-          <input
-            className="input pl-10"
+        <AuthField id="login-email" label="Email address" icon={Mail}>
+          <Input
+            id="login-email"
+            className="pl-9"
             type="email"
             required
             autoComplete="email"
@@ -54,40 +62,43 @@ export default function Login() {
             onChange={(e) => setForm({ ...form, email: e.target.value })}
             placeholder="you@company.com"
           />
-        </Input>
-        <Input label="Password" icon={LockKeyhole}>
-          <div className="relative">
-            <input
-              className="input px-10"
-              type={showPassword ? 'text' : 'password'}
-              required
-              autoComplete="current-password"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder="Your password"
-            />
-            <button
-              type="button"
-              className="absolute inset-y-0 right-3 text-slate-500 hover:text-slate-200"
-              onClick={() => setShowPassword(!showPassword)}
-            >
-              {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-            </button>
-          </div>
-        </Input>
-        <button className="btn-primary w-full py-3" disabled={loading}>
+        </AuthField>
+        <AuthField id="login-password" label="Password" icon={LockKeyhole}>
+          <Input
+            id="login-password"
+            className="pl-9 pr-10"
+            type={showPassword ? 'text' : 'password'}
+            required
+            autoComplete="current-password"
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+            placeholder="Your password"
+          />
+          <button
+            type="button"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
+            onClick={() => setShowPassword(!showPassword)}
+          >
+            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
+        </AuthField>
+        <Button type="submit" size="lg" className="w-full" disabled={loading}>
           {loading ? (
             'Signing in…'
           ) : (
             <>
-              Sign in <ArrowRight size={16} />
+              Sign in <ArrowRight size={15} />
             </>
           )}
-        </button>
+        </Button>
       </form>
-      <p className="mt-6 text-center text-sm text-slate-500">
+      <p className="mt-6 border-t border-border pt-5 text-center text-sm text-muted-foreground">
         New to PulseWatch?{' '}
-        <Link className="font-semibold text-sky-400 hover:text-sky-300" to="/register">
+        <Link
+          className="font-semibold text-foreground underline underline-offset-4 hover:text-foreground/75"
+          to="/register"
+        >
           Create an account
         </Link>
       </p>
@@ -104,28 +115,41 @@ interface AuthShellProps {
 
 export function AuthShell({ eyebrow, title, description, children }: AuthShellProps) {
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12">
-      <div className="pointer-events-none absolute left-1/2 top-[-22rem] h-[44rem] w-[44rem] -translate-x-1/2 rounded-full bg-sky-500/10 blur-3xl" />
-      <div className="relative w-full max-w-md">
-        <div className="mb-8 flex items-center justify-center gap-2.5">
-          <div className="grid h-10 w-10 place-items-center rounded-xl bg-sky-400 text-slate-950">
-            <Activity size={22} strokeWidth={2.5} />
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-12">
+      <AuroraBackdrop intensity="subtle" />
+      <div className="fixed left-5 right-5 top-5 z-20 flex items-center justify-between">
+        <Link
+          to="/home"
+          className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          ← Home
+        </Link>
+        <ThemeToggle />
+      </div>
+      <div className="relative z-10 w-full max-w-md">
+        <div className="mb-7 text-center">
+          <p className="editorial-kicker">The Uptime Monitor</p>
+          <div className="mt-2 flex items-center justify-center gap-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-[var(--radius)] bg-primary text-primary-foreground">
+              <Activity size={18} strokeWidth={2.25} />
+            </span>
+            <span className="font-display text-4xl font-light uppercase tracking-tight text-foreground">
+              PulseWatch
+            </span>
           </div>
-          <span className="text-xl font-bold tracking-tight text-white">
-            Pulse<span className="text-sky-400">Watch</span>
-          </span>
+          <div className="editorial-rule-double mt-4" />
         </div>
-        <section className="panel p-7 shadow-2xl sm:p-8">
-          <p className="text-center text-xs font-bold uppercase tracking-[.22em] text-sky-400">
-            {eyebrow}
-          </p>
-          <h1 className="mt-3 text-center text-2xl font-semibold tracking-tight text-white">
-            {title}
-          </h1>
-          <p className="mt-2 text-center text-sm text-slate-500">{description}</p>
-          <div className="mt-7">{children}</div>
-        </section>
-        <p className="mt-6 text-center text-xs text-slate-600">
+        <Card className="border-border bg-card/85 backdrop-blur-md">
+          <CardHeader className="pb-0 text-center sm:p-8 sm:pb-0">
+            <p className="editorial-kicker">{eyebrow}</p>
+            <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-foreground">
+              {title}
+            </h1>
+            <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>
+          </CardHeader>
+          <CardContent className="pt-6 sm:p-8 sm:pt-6">{children}</CardContent>
+        </Card>
+        <p className="mt-6 text-center text-xs text-muted-foreground">
           Continuous visibility for the systems you depend on.
         </p>
       </div>
@@ -133,31 +157,32 @@ export function AuthShell({ eyebrow, title, description, children }: AuthShellPr
   );
 }
 
-interface InputProps {
+interface AuthFieldProps {
+  id: string;
   label: string;
   icon: LucideIcon;
   children: ReactNode;
 }
 
-function Input({ label, icon: Icon, children }: InputProps) {
+function AuthField({ id, label, icon: Icon, children }: AuthFieldProps) {
   return (
-    <label className="block space-y-1.5">
-      <span className="text-xs font-medium text-slate-400">{label}</span>
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
       <div className="relative">
-        <Icon size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-600" />
+        <Icon
+          size={15}
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+        />
         {children}
       </div>
-    </label>
+    </div>
   );
 }
 
 export function ErrorBox({ children }: { children: ReactNode }) {
   return (
-    <div
-      role="alert"
-      className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3.5 py-3 text-sm text-rose-300"
-    >
-      {children}
-    </div>
+    <Alert variant="destructive">
+      <AlertDescription>{children}</AlertDescription>
+    </Alert>
   );
 }

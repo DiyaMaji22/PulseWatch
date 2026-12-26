@@ -1,5 +1,6 @@
 import type {
   ApiMessageResponse,
+  BulkMonitorAction,
   CreateStatusPagePayload,
   Incident,
   Monitor,
@@ -9,13 +10,31 @@ import type {
   PingResult,
   PublicStatusPageData,
   StatusPage,
-  TimeRange
+  TimeRange,
+  UptimeDayBucket
 } from '../types';
 import api from './axios';
 import { request } from './request';
 
-export const getMonitors = (signal?: AbortSignal) =>
-  request<Monitor[]>({ method: 'get', url: '/monitors', signal });
+export interface MonitorListParams {
+  tags?: string[];
+  sort?: 'name' | 'status' | 'lastCheckedAt' | 'createdAt';
+  order?: 'asc' | 'desc';
+}
+
+export const getMonitors = (signal?: AbortSignal, params?: MonitorListParams) =>
+  request<Monitor[]>({
+    method: 'get',
+    url: '/monitors',
+    params: params
+      ? {
+          ...(params.tags?.length ? { tags: params.tags.join(',') } : {}),
+          ...(params.sort ? { sort: params.sort } : {}),
+          ...(params.order ? { order: params.order } : {})
+        }
+      : undefined,
+    signal
+  });
 
 export const getMonitor = (id: string, signal?: AbortSignal) =>
   request<Monitor>({ method: 'get', url: `/monitors/${id}`, signal });
@@ -64,6 +83,45 @@ export const acknowledgeMonitorIncident = (monitorId: string, incidentId: string
   request<Incident>({
     method: 'post',
     url: `/monitors/${monitorId}/incidents/${incidentId}/acknowledge`
+  });
+
+export const addIncidentNote = (monitorId: string, incidentId: string, text: string) =>
+  request<Incident>({
+    method: 'post',
+    url: `/monitors/${monitorId}/incidents/${incidentId}/notes`,
+    data: { text }
+  });
+
+export const resolveMonitorIncident = (monitorId: string, incidentId: string) =>
+  request<Incident>({
+    method: 'post',
+    url: `/monitors/${monitorId}/incidents/${incidentId}/resolve`
+  });
+
+export const reopenMonitorIncident = (monitorId: string, incidentId: string) =>
+  request<Incident>({
+    method: 'post',
+    url: `/monitors/${monitorId}/incidents/${incidentId}/reopen`
+  });
+
+export const bulkMonitors = (ids: string[], action: BulkMonitorAction, minutes?: number) =>
+  request<{ action: BulkMonitorAction; count: number }>({
+    method: 'post',
+    url: '/monitors/bulk',
+    data: { ids, action, ...(minutes !== undefined ? { minutes } : {}) }
+  });
+
+export const getMonitorUptimeHistory = (
+  id: string,
+  days = 30,
+  region: string | null = null,
+  signal?: AbortSignal
+) =>
+  request<UptimeDayBucket[]>({
+    method: 'get',
+    url: `/monitors/${id}/uptime-history`,
+    params: { days, ...(region ? { region } : {}) },
+    signal
   });
 
 export const getStatusPages = (signal?: AbortSignal) =>

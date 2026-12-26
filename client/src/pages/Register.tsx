@@ -1,6 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowRight, LockKeyhole, Mail, UserRound, type LucideIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../utils/getErrorMessage';
 import { AuthShell, ErrorBox } from './Login';
@@ -43,9 +46,10 @@ export default function Register() {
       <form onSubmit={submit} className="space-y-4">
         {error && <ErrorBox>{error}</ErrorBox>}
         {fieldError && <ErrorBox>{fieldError}</ErrorBox>}
-        <Field label="Full name" icon={UserRound}>
-          <input
-            className="input pl-10"
+        <Field id="register-name" label="Full name" icon={UserRound}>
+          <Input
+            id="register-name"
+            className="pl-9"
             required
             minLength={2}
             maxLength={80}
@@ -55,9 +59,10 @@ export default function Register() {
             autoComplete="name"
           />
         </Field>
-        <Field label="Email address" icon={Mail}>
-          <input
-            className="input pl-10"
+        <Field id="register-email" label="Email address" icon={Mail}>
+          <Input
+            id="register-email"
+            className="pl-9"
             required
             type="email"
             value={form.email}
@@ -66,9 +71,10 @@ export default function Register() {
             autoComplete="email"
           />
         </Field>
-        <Field label="Password" icon={LockKeyhole}>
-          <input
-            className="input pl-10"
+        <Field id="register-password" label="Password" icon={LockKeyhole}>
+          <Input
+            id="register-password"
+            className="pl-9"
             required
             type="password"
             minLength={8}
@@ -78,9 +84,10 @@ export default function Register() {
             autoComplete="new-password"
           />
         </Field>
-        <Field label="Confirm password" icon={LockKeyhole}>
-          <input
-            className="input pl-10"
+        <Field id="register-confirm-password" label="Confirm password" icon={LockKeyhole}>
+          <Input
+            id="register-confirm-password"
+            className="pl-9"
             required
             type="password"
             value={form.confirmPassword}
@@ -89,19 +96,22 @@ export default function Register() {
             autoComplete="new-password"
           />
         </Field>
-        <button className="btn-primary w-full py-3" disabled={loading}>
+        <Button type="submit" size="lg" className="w-full" disabled={loading}>
           {loading ? (
             'Creating account…'
           ) : (
             <>
-              Create account <ArrowRight size={16} />
+              Create account <ArrowRight size={15} />
             </>
           )}
-        </button>
+        </Button>
       </form>
-      <p className="mt-6 text-center text-sm text-slate-500">
+      <p className="mt-6 border-t border-border pt-5 text-center text-sm text-muted-foreground">
         Already have an account?{' '}
-        <Link className="font-semibold text-sky-400 hover:text-sky-300" to="/login">
+        <Link
+          className="font-semibold text-foreground underline underline-offset-4 hover:text-foreground/75"
+          to="/login"
+        >
           Sign in
         </Link>
       </p>
@@ -110,19 +120,23 @@ export default function Register() {
 }
 
 interface FieldProps {
+  id: string;
   label: string;
   icon: LucideIcon;
   children: ReactNode;
 }
 
-function Field({ label, icon: Icon, children }: FieldProps) {
+function Field({ id, label, icon: Icon, children }: FieldProps) {
   return (
-    <label className="block space-y-1.5">
-      <span className="text-xs font-medium text-slate-400">{label}</span>
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
       <div className="relative">
-        <Icon size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-600" />
+        <Icon
+          size={15}
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+        />
         {children}
       </div>
-    </label>
+    </div>
   );
 }

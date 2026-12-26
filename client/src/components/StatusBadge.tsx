@@ -1,26 +1,26 @@
+import { Badge, type BadgeProps } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 import type { IncidentStatus, MonitorStatus } from '../types';
 
-const styles: Record<MonitorStatus | IncidentStatus, string> = {
-  UP: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300',
-  DOWN: 'border-rose-500/20 bg-rose-500/10 text-rose-300',
-  PENDING: 'border-slate-600 bg-slate-700/30 text-slate-300',
-  OPEN: 'border-rose-500/20 bg-rose-500/10 text-rose-300',
-  RESOLVED: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300'
+type CombinedStatus = MonitorStatus | IncidentStatus;
+
+const statusConfig: Record<
+  CombinedStatus,
+  { variant: NonNullable<BadgeProps['variant']>; dotClass: string; label: string }
+> = {
+  UP: { variant: 'success', dotClass: 'bg-success', label: 'Up' },
+  RESOLVED: { variant: 'success', dotClass: 'bg-success', label: 'Resolved' },
+  DOWN: { variant: 'destructive', dotClass: 'bg-destructive', label: 'Down' },
+  OPEN: { variant: 'destructive', dotClass: 'bg-destructive', label: 'Open' },
+  PENDING: { variant: 'warning', dotClass: 'bg-warning', label: 'Waiting' }
 };
 
-export default function StatusBadge({
-  status = 'PENDING'
-}: {
-  status?: MonitorStatus | IncidentStatus;
-}) {
+export default function StatusBadge({ status = 'PENDING' }: { status?: CombinedStatus }) {
+  const config = statusConfig[status] || statusConfig.PENDING;
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold tracking-[.12em] ${styles[status] || styles.PENDING}`}
-    >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${status === 'UP' || status === 'RESOLVED' ? 'bg-emerald-400' : status === 'DOWN' || status === 'OPEN' ? 'bg-rose-400' : 'bg-slate-400'}`}
-      />
-      {status}
-    </span>
+    <Badge variant={config.variant}>
+      <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', config.dotClass)} />
+      {config.label}
+    </Badge>
   );
 }

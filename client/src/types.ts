@@ -4,15 +4,21 @@ export type IncidentStatus = 'OPEN' | 'RESOLVED';
 export type SslStatus = 'VALID' | 'INVALID' | 'NOT_APPLICABLE' | 'UNKNOWN';
 export type WorkspaceRole = 'owner' | 'admin' | 'member' | 'viewer';
 export type AssignableWorkspaceRole = Exclude<WorkspaceRole, 'owner'>;
-export type HttpMethod = 'GET' | 'HEAD';
+export type HttpMethod = 'GET' | 'HEAD' | 'POST';
+export type MonitorCheckType = 'http' | 'tcp' | 'dns';
+export type DnsRecordType = 'A' | 'AAAA' | 'CNAME' | 'TXT' | 'MX';
 export type TimeRange = '24h' | '7d' | '30d';
 export type SloRange = '7d' | '30d';
+export type ApiKeyScope =
+  'monitors:read' | 'monitors:write' | 'incidents:write' | 'heartbeats:write';
 export type WebhookEvent =
   | 'incident.opened'
   | 'incident.acknowledged'
   | 'incident.escalated'
   | 'incident.resolved'
-  | 'ssl.expiring';
+  | 'ssl.expiring'
+  | 'heartbeat.missed'
+  | 'heartbeat.recovered';
 
 export interface ApiEnvelope<T> {
   success: boolean;
@@ -82,6 +88,32 @@ export interface WorkspaceWebhook {
   createdAt?: string;
 }
 
+export interface WebhookDelivery {
+  _id: string;
+  webhookId: string;
+  event: string;
+  statusCode: number | null;
+  durationMs: number;
+  success: boolean;
+  errorCode: string | null;
+  signaturePrefix: string | null;
+  isTest: boolean;
+  deliveredAt: string;
+}
+
+export interface WorkspaceApiKey {
+  _id: string;
+  name: string;
+  keyPrefix: string;
+  scopes: ApiKeyScope[];
+  lastUsedAt?: string | null;
+  createdAt: string;
+}
+
+export interface CreatedWorkspaceApiKey extends WorkspaceApiKey {
+  key: string;
+}
+
 export interface WorkspaceDetails {
   workspace: WorkspaceRecord;
   currentRole: WorkspaceRole;
@@ -104,6 +136,13 @@ export interface RegisterPayload {
   name: string;
   email: string;
   password: string;
+}
+
+export interface MaintenanceWindow {
+  startAt: string;
+  endAt: string;
+  label?: string;
+  recurringWeekly?: boolean;
 }
 
 export interface ResponseValidation {
@@ -148,36 +187,54 @@ export interface Monitor {
   _id: string;
   name: string;
   url: string;
+  checkType?: MonitorCheckType;
   method?: HttpMethod;
   status: MonitorStatus;
   intervalMinutes: 1 | 5 | 15;
   expectedStatus?: number;
   timeoutMs?: number;
+  failureThreshold?: number;
+  tcpPort?: number | null;
+  dnsRecordType?: DnsRecordType | null;
+  dnsExpectedValue?: string;
+  tags?: string[];
   isPaused: boolean;
   targetRegions?: string[];
   regionalStatuses?: RegionalStatus[];
   responseValidation?: Partial<ResponseValidation>;
   notifications?: MonitorNotificationsSummary;
   hasCustomHeaders?: boolean;
+  hasRequestBody?: boolean;
   requestHeaders?: Record<string, string>;
   ssl?: SslInfo;
   lastCheckedAt?: string | null;
   maintenanceUntil?: string | null;
+  maintenanceWindows?: MaintenanceWindow[];
 }
 
 export interface MonitorPayload {
   name?: string;
   url?: string;
+  checkType?: MonitorCheckType;
   method?: HttpMethod;
   intervalMinutes?: 1 | 5 | 15;
   expectedStatus?: number;
   timeoutMs?: number;
+  failureThreshold?: number;
+  tcpPort?: number | null;
+  dnsRecordType?: DnsRecordType | null;
+  dnsExpectedValue?: string;
+  tags?: string[];
   isPaused?: boolean;
   targetRegions?: string[];
   requestHeaders?: Record<string, string>;
+  requestBody?: string;
   responseValidation?: ResponseValidation;
   notifications?: MonitorNotificationsInput;
+  maintenanceWindows?: MaintenanceWindow[];
 }
+
+export type BulkMonitorAction = 'pause' | 'resume' | 'delete' | 'maintenance';
 
 export interface CheckLog {
   _id?: string;
@@ -189,6 +246,14 @@ export interface CheckLog {
   sslStatus?: SslStatus;
   region?: string;
   inMaintenance?: boolean;
+}
+
+export interface UptimeDayBucket {
+  date: string;
+  totalChecks: number;
+  upChecks: number;
+  uptimePercentage: number | null;
+  status: 'UP' | 'DEGRADED' | 'DOWN' | 'NO_DATA';
 }
 
 export interface MonitorStatsSummary {
@@ -219,6 +284,14 @@ export interface Summary {
   latency: number;
 }
 
+export interface IncidentNote {
+  _id?: string;
+  text: string;
+  authorId?: string;
+  authorName: string;
+  createdAt: string;
+}
+
 export interface Incident {
   _id: string;
   monitorId: string;
@@ -231,6 +304,7 @@ export interface Incident {
   acknowledgedAt?: string | null;
   acknowledgedBy?: string | null;
   escalationCount?: number;
+  notes?: IncidentNote[];
 }
 
 export interface StatusPage {
@@ -264,6 +338,7 @@ export interface PublicService {
   regions?: RegionalStatus[];
   lastCheckedAt?: string | null;
   uptimePercentage: number;
+  uptimeHistory?: UptimeDayBucket[];
   currentIncidents?: PublicServiceIncident[];
   currentIncident?: PublicServiceIncident | null;
   sslStatus: SslStatus;
