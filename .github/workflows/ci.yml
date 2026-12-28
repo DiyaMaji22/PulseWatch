@@ -36,7 +36,7 @@ jobs:
       JWT_SECRET: ci-only-secret-that-is-long-enough-for-test-runs-0001
       ALERT_ENCRYPTION_KEY: ci-only-encryption-key-long-enough-for-tests-0001
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
